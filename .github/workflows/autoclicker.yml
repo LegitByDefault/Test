@@ -48,6 +48,7 @@ jobs:
           offset = (0, 0)
           running = False
           clicks = 0
+          jig_on = False
 
 
           def gray(img):
@@ -62,6 +63,15 @@ jobs:
           tk.Label(root, textvariable=status, wraplength=190, justify="center").pack(pady=(8, 4))
           row = tk.Frame(root)
           row.pack(pady=4)
+
+
+          def toggle_jig():
+              global jig_on
+              jig_on = jig.get()
+
+
+          jig = tk.BooleanVar(value=False)
+          tk.Checkbutton(root, text="Jiggle mouse when idle", variable=jig, command=toggle_jig).pack()
           b_sense = tk.Button(row, text="Sense", width=6)
           b_go = tk.Button(row, text="Go", width=6, state="disabled")
           b_stop = tk.Button(row, text="Stop", width=6, state="disabled")
@@ -71,7 +81,7 @@ jobs:
 
           root.update_idletasks()
           sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
-          root.geometry(f"210x100+{sw - 230}+{sh - 190}")
+          root.geometry(f"220x125+{sw - 240}+{sh - 215}")
 
 
           def say(text):
@@ -151,6 +161,23 @@ jobs:
               status.set("Stopped")
 
 
+          def jiggler():
+              last = ms.position
+              while True:
+                  time.sleep(30)
+                  try:
+                      cur = ms.position
+                      if jig_on and cur == last:
+                          ms.move(2, 0)
+                          time.sleep(0.05)
+                          ms.move(-2, 0)
+                          cur = ms.position
+                      last = cur
+                  except Exception:
+                      pass
+
+
+          threading.Thread(target=jiggler, daemon=True).start()
           b_sense.config(command=sense)
           b_go.config(command=go)
           b_stop.config(command=stop)
