@@ -1,0 +1,165 @@
+name: Build AutoClicker
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/autoclicker.yml"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Write app
+        shell: bash
+        run: |
+          mkdir -p autoclicker
+          cat > autoclicker/app.py <<'PYEOF'
+          import ctypes
+          import threading
+          import time
+          import tkinter as tk
+
+          import cv2
+          import numpy as np
+          from PIL import ImageGrab
+          from pynput import mouse
+
+          # Make coordinates match real screen pixels on scaled displays
+          try:
+              ctypes.windll.shcore.SetProcessDpiAwareness(2)
+          except Exception:
+              try:
+                  ctypes.windll.user32.SetProcessDPIAware()
+              except Exception:
+                  pass
+
+          W, H = 90, 34       # size of the snapshot taken around your click
+          THRESH = 0.85       # match strictness (0-1). Higher = pickier
+          POLL = 0.7          # seconds between screen checks
+          COOLDOWN = 2.0      # pause after a click
+
+          ms = mouse.Controller()
+          template = None
+          offset = (0, 0)
+          running = False
+          clicks = 0
+
+
+          def gray(img):
+              return cv2.cvtColor(np.array(img.convert("RGB")), cv2.COLOR_RGB2GRAY)
+
+
+          root = tk.Tk()
+          root.title("Clicker")
+          root.attributes("-topmost", True)
+          root.resizable(False, False)
+          status = tk.StringVar(value="Press Sense")
+          tk.Label(root, textvariable=status, wraplength=190, justify="center").pack(pady=(8, 4))
+          row = tk.Frame(root)
+          row.pack(pady=4)
+          b_sense = tk.Button(row, text="Sense", width=6)
+          b_go = tk.Button(row, text="Go", width=6, state="disabled")
+          b_stop = tk.Button(row, text="Stop", width=6, state="disabled")
+          b_sense.grid(row=0, column=0, padx=2)
+          b_go.grid(row=0, column=1, padx=2)
+          b_stop.grid(row=0, column=2, padx=2)
+
+          root.update_idletasks()
+          sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
+          root.geometry(f"210x100+{sw - 230}+{sh - 190}")
+
+
+          def say(text):
+              root.after(0, lambda: status.set(text))
+
+
+          def sense():
+              b_sense.config(state="disabled")
+              b_go.config(state="disabled")
+              status.set("Click the popup button now...")
+
+              def on_click(x, y, button, pressed):
+                  global template, offset
+                  if not pressed or button != mouse.Button.left:
+                      return True
+                  img = ImageGrab.grab()
+                  iw, ih = img.size
+                  left = max(0, min(x - W // 2, iw - W))
+                  top = max(0, min(y - H // 2, ih - H))
+                  template = gray(img.crop((left, top, left + W, top + H)))
+                  offset = (x - left, y - top)
+
+                  def done():
+                      status.set("Got it. Press Go")
+                      b_sense.config(state="normal")
+                      b_go.config(state="normal")
+
+                  root.after(0, done)
+                  return False
+
+              mouse.Listener(on_click=on_click).start()
+
+
+          def loop():
+              global running, clicks
+              while running:
+                  try:
+                      scr = gray(ImageGrab.grab())
+                      res = cv2.matchTemplate(scr, template, cv2.TM_CCOEFF_NORMED)
+                      _, best, _, loc = cv2.minMaxLoc(res)
+                      if best >= THRESH:
+                          cx, cy = loc[0] + offset[0], loc[1] + offset[1]
+                          old = ms.position
+                          ms.position = (cx, cy)
+                          time.sleep(0.05)
+                          ms.click(mouse.Button.left)
+                          time.sleep(0.05)
+                          ms.position = old
+                          clicks += 1
+                          say(f"Running. Clicked {clicks}x")
+                          time.sleep(COOLDOWN)
+                  except Exception as e:
+                      say(f"Error: {e}")
+                      time.sleep(2)
+                  time.sleep(POLL)
+
+
+          def go():
+              global running, clicks
+              if template is None or running:
+                  return
+              running = True
+              clicks = 0
+              b_go.config(state="disabled")
+              b_sense.config(state="disabled")
+              b_stop.config(state="normal")
+              status.set("Running. Watching...")
+              threading.Thread(target=loop, daemon=True).start()
+
+
+          def stop():
+              global running
+              running = False
+              b_stop.config(state="disabled")
+              b_go.config(state="normal")
+              b_sense.config(state="normal")
+              status.set("Stopped")
+
+
+          b_sense.config(command=sense)
+          b_go.config(command=go)
+          b_stop.config(command=stop)
+          root.protocol("WM_DELETE_WINDOW", lambda: (stop(), root.destroy()))
+          root.mainloop()
+          PYEOF
+      - run: pip install pyinstaller opencv-python-headless numpy pillow pynput
+      - run: pyinstaller --onefile --noconsole --name AutoClicker autoclicker/app.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AutoClicker
+          path: dist/AutoClicker.exe
