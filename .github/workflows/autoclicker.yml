@@ -20,6 +20,7 @@ jobs:
           mkdir -p autoclicker
           cat > autoclicker/app.py <<'PYEOF'
           import ctypes
+          import math
           import threading
           import time
           import tkinter as tk
@@ -168,10 +169,15 @@ jobs:
                   try:
                       cur = ms.position
                       if jig_on and cur == last:
-                          ms.move(2, 0)
-                          time.sleep(0.05)
-                          ms.move(-2, 0)
-                          cur = ms.position
+                          r = 15
+                          x0, y0 = cur
+                          steps = 40
+                          for i in range(steps + 1):
+                              a = 2 * math.pi * i / steps
+                              ms.position = (round(x0 + r * math.cos(a) - r), round(y0 + r * math.sin(a)))
+                              time.sleep(0.01)
+                          ms.position = (x0, y0)
+                          cur = (x0, y0)
                       last = cur
                   except Exception:
                       pass
