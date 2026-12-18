@@ -39,7 +39,7 @@ class Monitor(private val act: Activity) {
 
     private val wifiWf = WaterfallView(act, "WI-FI  RX: nearby APs", wifiCols, -100f, -30f)
     private val cellWf = WaterfallView(act, "CELL  RX: RSRP by cell", cellCols, -140f, -60f)
-    private val gnssWf = WaterfallView(act, "GNSS  RX: C/N0 by freq", gnssCols, 10f, 50f)
+    private val gnssWf = WaterfallView(act, "GNSS  RX: 1176 / 1575 / 1602 MHz", gnssCols, 10f, 50f)
     private val bleWf = WaterfallView(act, "BLUETOOTH LE  RX: RSSI", bleCols, -100f, -40f)
     private val tx = TxScope(act)
 
@@ -70,12 +70,14 @@ class Monitor(private val act: Activity) {
         view.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         view.addView(LegendView(act), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(78)))
 
-        wifiWf.ticks = listOf(0.0f to "2.4G", 20f / 90 to "5G", 23f / 90 to "ch36", 55f / 90 to "ch100", 79f / 90 to "ch149")
-        gnssWf.ticks = listOf((1176.45f - 1150f) / 470f to "L5 1176", (1575.42f - 1150f) / 470f to "L1 1575", (1602f - 1150f) / 470f to "G1 1602")
+        wifiWf.ticks = listOf(0.0f to "2.4G", 23f / 90 to "5G ch36", 55f / 90 to "ch100", 79f / 90 to "ch149")
+        gnssWf.ticks = listOf((1176.45f - 1150f) / 470f to "L5", (1575.42f - 1150f) / 470f to "L1", (1602f - 1150f) / 470f to "G1")
     }
 
     // ---------- Wi-Fi ----------
     private var lastWifiTs = 0L
+    private var lastWifiRow: FloatArray? = null
+    private var lastWifiAt = SystemClock.elapsedRealtime()
     private var wifiN = 0
     private val wifiTick = object : Runnable {
         override fun run() {
@@ -91,11 +93,14 @@ class Monitor(private val act: Activity) {
                 wifiN++
                 val res = wm.scanResults
                 val newest = res.maxOfOrNull { it.timestamp } ?: 0L
+                val now = SystemClock.elapsedRealtime()
                 if (res.isNotEmpty() && newest != lastWifiTs) {
                     lastWifiTs = newest
-                    wifiWf.push(wifiRow(res))
+                    lastWifiRow = wifiRow(res)
+                    lastWifiAt = now
                 }
-                wifiWf.status = "${res.size} APs"
+                lastWifiRow?.let { wifiWf.push(it) }
+                wifiWf.status = "${res.size} APs, scan ${(now - lastWifiAt) / 1000}s old"
             } catch (t: Throwable) {
                 wifiWf.status = "no access"
             }
