@@ -43,7 +43,8 @@ class Monitor(private val act: Activity) {
     private val bleWf = WaterfallView(act, "BLUETOOTH LE  RX: RSSI", bleCols, -100f, -40f)
     private val tx = TxScope(act)
 
-    val view = ScrollView(act)
+    val view = LinearLayout(act)
+    private val scroll = ScrollView(act)
 
     private fun dp(v: Int) = (v * act.resources.displayMetrics.density).toInt()
 
@@ -64,11 +65,13 @@ class Monitor(private val act: Activity) {
         }
         col.addView(header("TRANSMIT (proxy: data rate, not RF power)"))
         col.addView(tx, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(120)))
-        view.addView(col)
+        scroll.addView(col)
+        view.orientation = LinearLayout.VERTICAL
+        view.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        view.addView(LegendView(act), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(78)))
 
         wifiWf.ticks = listOf(0.0f to "2.4G", 20f / 90 to "5G", 23f / 90 to "ch36", 55f / 90 to "ch100", 79f / 90 to "ch149")
         gnssWf.ticks = listOf((1176.45f - 1150f) / 470f to "L5 1176", (1575.42f - 1150f) / 470f to "L1 1575", (1602f - 1150f) / 470f to "G1 1602")
-        gnssWf.status = "waiting for fix"
     }
 
     // ---------- Wi-Fi ----------
@@ -77,6 +80,12 @@ class Monitor(private val act: Activity) {
     private val wifiTick = object : Runnable {
         override fun run() {
             if (!running) return
+            if (!gnssReg && lm.isLocationEnabled) startGnss()
+            if (!lm.isLocationEnabled) {
+                wifiWf.status = "turn Location on"
+                ui.postDelayed(this, 3000)
+                return
+            }
             try {
                 if (wifiN % 8 == 0) wm.startScan()
                 wifiN++
@@ -119,6 +128,11 @@ class Monitor(private val act: Activity) {
     private val cellTick = object : Runnable {
         override fun run() {
             if (!running) return
+            if (!lm.isLocationEnabled) {
+                cellWf.status = "turn Location on"
+                ui.postDelayed(this, 3000)
+                return
+            }
             try {
                 tm.requestCellInfoUpdate(exec, object : TelephonyManager.CellInfoCallback() {
                     override fun onCellInfo(cellInfo: MutableList<CellInfo>) {
@@ -136,6 +150,18 @@ class Monitor(private val act: Activity) {
         }
     }
 
+    private val lteBands = arrayOf(
+        intArrayOf(0, 599, 1), intArrayOf(600, 1199, 2), intArrayOf(1200, 1949, 3), intArrayOf(1950, 2399, 4),
+        intArrayOf(2400, 2649, 5), intArrayOf(2750, 3449, 7), intArrayOf(3450, 3799, 8), intArrayOf(5010, 5179, 12),
+        intArrayOf(5180, 5279, 13), intArrayOf(5280, 5379, 14), intArrayOf(5730, 5849, 17), intArrayOf(5850, 5999, 18),
+        intArrayOf(6000, 6149, 19), intArrayOf(6150, 6449, 20), intArrayOf(8040, 8689, 25), intArrayOf(8690, 9039, 26),
+        intArrayOf(9210, 9659, 28), intArrayOf(9770, 9869, 30), intArrayOf(38650, 39649, 40), intArrayOf(39650, 41589, 41),
+        intArrayOf(46790, 54539, 46), intArrayOf(55240, 56739, 48), intArrayOf(66436, 67335, 66), intArrayOf(68586, 68935, 71)
+    )
+
+    private fun lteBand(earfcn: Int, reported: Int?): String =
+        (lteBands.firstOrNull { earfcn in it[0]..it[1] }?.get(2) ?: reported)?.toString() ?: "?"
+
     private fun cellRow(list: List<CellInfo>) {
         val row = FloatArray(cellCols) { Float.NaN }
         for (c in list) {
@@ -144,7 +170,7 @@ class Monitor(private val act: Activity) {
             val label: String
             when (id) {
                 is CellIdentityLte -> {
-                    val b = id.bands.firstOrNull()?.toString() ?: "?"
+                    val b = lteBand(id.earfcn, id.bands.firstOrNull())
                     key = "L$b/${id.earfcn}/${id.pci}"
                     label = "$b:${id.pci}"
                 }
@@ -200,9 +226,16 @@ class Monitor(private val act: Activity) {
         }
     }
 
+    private var gnssReg = false
+
     private fun startGnss() {
+        if (!lm.isLocationEnabled) {
+            gnssWf.status = "turn Location on"
+            return
+        }
         try {
-            if (!lm.registerGnssMeasurementsCallback(exec, gnssCb)) gnssWf.status = "refused"
+            gnssReg = lm.registerGnssMeasurementsCallback(exec, gnssCb)
+            gnssWf.status = if (gnssReg) "waiting for fix" else "refused"
         } catch (t: Throwable) {
             gnssWf.status = "no access"
         }
@@ -250,6 +283,8 @@ class Monitor(private val act: Activity) {
             if (bleScanner != null) {
                 bleWf.status = "$n devices"
                 bleWf.push(row)
+            } else {
+                startBle()
             }
             ui.postDelayed(this, 1000)
         }
@@ -318,6 +353,7 @@ class Monitor(private val act: Activity) {
             lm.unregisterGnssMeasurementsCallback(gnssCb)
         } catch (t: Throwable) {
         }
+        gnssReg = false
         try {
             bleScanner?.stopScan(bleCb)
         } catch (t: Throwable) {

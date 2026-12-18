@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
@@ -128,5 +130,44 @@ class TxScope(ctx: Context) : View(ctx) {
         txt.color = Color.WHITE
         txt.textAlign = Paint.Align.RIGHT
         c.drawText(status, width - 4f, height - 8f, txt)
+    }
+}
+
+/** Fixed legend: heat-map colors and TX line colors. */
+class LegendView(ctx: Context) : View(ctx) {
+    private val txt = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bar = Paint()
+    private val rect = RectF()
+
+    init {
+        txt.textSize = 10f * resources.displayMetrics.scaledDensity
+    }
+
+    override fun onDraw(c: Canvas) {
+        c.drawColor(Color.rgb(24, 24, 28))
+        val th = txt.textSize
+        val pad = 8f
+        val barTop = th * 1.4f
+        val barH = th * 0.9f
+        bar.shader = LinearGradient(
+            pad, 0f, width - pad, 0f,
+            intArrayOf(Color.rgb(0, 0, 51), Color.rgb(0, 0, 255), Color.rgb(0, 255, 255), Color.rgb(255, 255, 0), Color.rgb(255, 0, 0)),
+            floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f), Shader.TileMode.CLAMP
+        )
+        txt.color = Color.WHITE
+        txt.textAlign = Paint.Align.LEFT
+        c.drawText("RX waterfalls: newest on top. Black = nothing heard", pad, th, txt)
+        rect.set(pad, barTop, width - pad, barTop + barH)
+        c.drawRect(rect, bar)
+        val y = barTop + barH + th * 1.1f
+        c.drawText("weak", pad, y, txt)
+        txt.textAlign = Paint.Align.RIGHT
+        c.drawText("strong", width - pad, y, txt)
+        txt.textAlign = Paint.Align.LEFT
+        val y2 = y + th * 1.4f
+        txt.color = Color.rgb(80, 255, 80)
+        c.drawText("\u2501 green = cellular TX", pad, y2, txt)
+        txt.color = Color.rgb(80, 200, 255)
+        c.drawText("\u2501 blue = Wi-Fi TX", width * 0.55f, y2, txt)
     }
 }
