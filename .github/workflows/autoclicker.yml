@@ -28,7 +28,7 @@ jobs:
           import cv2
           import numpy as np
           from PIL import ImageGrab
-          from pynput import mouse
+          from pynput import keyboard, mouse
 
           # Make coordinates match real screen pixels on scaled displays
           try:
@@ -45,6 +45,7 @@ jobs:
           COOLDOWN = 2.0      # pause after a click
 
           ms = mouse.Controller()
+          kb = keyboard.Controller()
           template = None
           offset = (0, 0)
           running = False
@@ -69,6 +70,14 @@ jobs:
           def toggle_jig():
               global jig_on
               jig_on = jig.get()
+              try:
+                  # tell Windows to keep display and system awake while the box is ticked
+                  if jig_on:
+                      ctypes.windll.kernel32.SetThreadExecutionState(0x80000003)
+                  else:
+                      ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)
+              except Exception:
+                  pass
 
 
           jig = tk.BooleanVar(value=False)
@@ -169,15 +178,17 @@ jobs:
                   try:
                       cur = ms.position
                       if jig_on and cur == last:
-                          r = 15
-                          x0, y0 = cur
-                          steps = 40
-                          for i in range(steps + 1):
-                              a = 2 * math.pi * i / steps
-                              ms.position = (round(x0 + r * math.cos(a) - r), round(y0 + r * math.sin(a)))
+                          px, py = 0, 0
+                          for i in range(1, 41):
+                              a = 2 * math.pi * i / 40
+                              nx = round(15 * math.cos(a) - 15)
+                              ny = round(15 * math.sin(a))
+                              ms.move(nx - px, ny - py)
+                              px, py = nx, ny
                               time.sleep(0.01)
-                          ms.position = (x0, y0)
-                          cur = (x0, y0)
+                          kb.press(keyboard.Key.f15)
+                          kb.release(keyboard.Key.f15)
+                          cur = ms.position
                       last = cur
                   except Exception:
                       pass
