@@ -19,7 +19,9 @@ import android.telephony.CarrierConfigManager
 import android.telephony.CellInfo
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
+import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -41,12 +43,17 @@ private fun fmt(v: Any?): String = when (v) {
 
 class MainActivity : Activity() {
     private lateinit var out: TextView
+    private lateinit var reportScroll: ScrollView
+    private lateinit var monitor: Monitor
+    private var monitorOn = false
+    private var pendingMonitor = false
 
     private val wanted = arrayOf(
         Manifest.permission.READ_PHONE_STATE,
         Manifest.permission.ACCESS_FINE_LOCATION,
         Manifest.permission.ACCESS_COARSE_LOCATION,
-        Manifest.permission.BLUETOOTH_CONNECT
+        Manifest.permission.BLUETOOTH_CONNECT,
+        Manifest.permission.BLUETOOTH_SCAN
     )
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -62,36 +69,75 @@ class MainActivity : Activity() {
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.HORIZONTAL
         val run = Button(this)
-        run.text = "Run probe"
-        run.setOnClickListener { start() }
+        run.text = "Probe"
+        run.setOnClickListener { pendingMonitor = false; showReport(); start() }
         val copy = Button(this)
-        copy.text = "Copy report"
+        copy.text = "Copy"
         copy.setOnClickListener { copyReport() }
+        val mon = Button(this)
+        mon.text = "Monitor"
+        mon.setOnClickListener {
+            if (monitorOn) showReport() else { pendingMonitor = true; start() }
+        }
         bar.addView(run, half())
         bar.addView(copy, half())
+        bar.addView(mon, half())
 
         out = TextView(this)
         out.typeface = Typeface.MONOSPACE
         out.textSize = 10f
         out.setTextIsSelectable(true)
-        out.text = "Tap 'Run probe', allow the permissions, wait, then tap 'Copy report'."
+        out.text = "Probe: runs the capability test, then tap Copy.\nMonitor: live waterfall displays."
 
-        val sv = ScrollView(this)
-        sv.addView(out)
+        reportScroll = ScrollView(this)
+        reportScroll.addView(out)
+        monitor = Monitor(this)
+        monitor.view.visibility = View.GONE
         root.addView(bar)
-        root.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(reportScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(monitor.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+    }
+
+    private fun showReport() {
+        monitor.stop()
+        monitorOn = false
+        monitor.view.visibility = View.GONE
+        reportScroll.visibility = View.VISIBLE
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private fun showMonitor() {
+        reportScroll.visibility = View.GONE
+        monitor.view.visibility = View.VISIBLE
+        monitorOn = true
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        monitor.start()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        monitor.stop()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (monitorOn) monitor.start()
     }
 
     private fun start() {
         val missing = wanted.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        if (missing.isEmpty()) runProbe() else requestPermissions(missing.toTypedArray(), 1)
+        if (missing.isEmpty()) go() else requestPermissions(missing.toTypedArray(), 1)
     }
 
     override fun onRequestPermissionsResult(
         requestCode: Int, permissions: Array<out String>, grantResults: IntArray
     ) {
-        runProbe()
+        go()
+    }
+
+    private fun go() {
+        if (pendingMonitor) showMonitor() else runProbe()
     }
 
     private fun runProbe() {
@@ -156,7 +202,7 @@ class MainActivity : Activity() {
             for (n in names) probe(n) { obj.javaClass.getMethod(n).invoke(obj) }
         }
 
-        line("RADIO PROBE REPORT v1")
+        line("RADIO PROBE REPORT v2")
         line("time=" + java.util.Date())
         for (p in wanted) {
             line(p.substringAfterLast('.') + "=" + (checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED))
