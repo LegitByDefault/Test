@@ -2,6 +2,7 @@ package com.example.coverageplanner
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Typeface
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -41,7 +42,7 @@ fun latOf(wy: Double, z: Double): Double {
     return Math.toDegrees(atan(sinh(n)))
 }
 
-class MapView(ctx: Context, private val dem: Dem) : View(ctx) {
+class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : View(ctx) {
     companion object {
         const val OZ = 11
         private val tintE = floatArrayOf(0f, 300f, 800f, 1500f, 2500f, 4000f)
@@ -57,11 +58,19 @@ class MapView(ctx: Context, private val dem: Dem) : View(ctx) {
     var a: DoubleArray? = null
     var b: DoubleArray? = null
     var onTap: ((Double, Double) -> Unit)? = null
+    var onPick: ((String?, Mark?) -> Unit)? = null
+    var base = Base.TERRAIN
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var marks: List<Mark> = emptyList()
+    var types: Map<Int, MType> = emptyMap()
 
     private var overlay: Bitmap? = null
     private var ovX = 0.0
     private var ovY = 0.0
-    private val tiles = LruCache<Long, Bitmap>(90)
+    private val cache = LruCache<Long, Bitmap>(90)
     private val pending = HashSet<Long>()
     private val failedAt = HashMap<Long, Long>()
     private val pool = Executors.newFixedThreadPool(3)
@@ -72,6 +81,8 @@ class MapView(ctx: Context, private val dem: Dem) : View(ctx) {
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
     private val txt = Paint(Paint.ANTI_ALIAS_FLAG)
     private val grid = Paint()
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val labelBg = Paint(Paint.ANTI_ALIAS_FLAG)
 
     init {
         ovPaint.alpha = 150
@@ -83,6 +94,33 @@ class MapView(ctx: Context, private val dem: Dem) : View(ctx) {
         txt.textAlign = Paint.Align.CENTER
         grid.color = Color.rgb(30, 30, 36)
         grid.style = Paint.Style.STROKE
+        label.color = Color.WHITE
+        label.textSize = 11f * resources.displayMetrics.scaledDensity
+        label.textAlign = Paint.Align.CENTER
+        label.typeface = Typeface.DEFAULT_BOLD
+        labelBg.color = Color.argb(150, 0, 0, 0)
+    }
+
+    fun centerOn(lat: Double, lon: Double, z: Double? = null) {
+        cLat = lat
+        cLon = lon
+        if (z != null) zoom = z.coerceIn(5.0, 16.0)
+        invalidate()
+    }
+
+    fun zoomBy(dz: Double) {
+        zoom = (zoom + dz).coerceIn(5.0, 16.0)
+        invalidate()
+    }
+
+    /** latMin, latMax, lonMin, lonMax of what is on screen. */
+    fun bounds(): DoubleArray {
+        val wx = worldX(cLon, zoom)
+        val wy = worldY(cLat, zoom)
+        return doubleArrayOf(
+            latOf(wy + height / 2.0, zoom), latOf(wy - height / 2.0, zoom),
+            lonOf(wx - width / 2.0, zoom), lonOf(wx + width / 2.0, zoom)
+        )
     }
 
     fun setOverlay(bmp: Bitmap?, x: Double, y: Double) {
@@ -133,9 +171,9 @@ class MapView(ctx: Context, private val dem: Dem) : View(ctx) {
         return bmp
     }
 
-    private fun shaded(z: Int, x: Int, y: Int): Bitmap? {
-        val k = (z.toLong() shl 50) or (x.toLong() shl 25) or y.toLong()
-        tiles.get(k)?.let { return it }
+    private fun tileBitmap(b: Base, z: Int, x: Int, y: Int): Bitmap? {
+        val k = (b.ordinal.toLong() shl 58) or (z.toLong() shl 50) or (x.toLong() shl 25) or y.toLong()
+        cache.get(k)?.let { return it }
         val now = System.currentTimeMillis()
         synchronized(pending) {
             val f = failedAt[k]
@@ -143,8 +181,13 @@ class MapView(ctx: Context, private val dem: Dem) : View(ctx) {
             if (!pending.add(k)) return null
         }
         pool.execute {
-            val e = dem.tile(z, x, y, true)
-            if (e != null) tiles.put(k, render(z, y, e)) else synchronized(pending) { failedAt[k] = System.currentTimeMillis() }
+            val bmp: Bitmap? = if (b == Base.TERRAIN) {
+                val e = dem.tile(z, x, y, true)
+                if (e != null) render(z, y, e) else null
+            } else {
+                tiles.bitmap(b, z, x, y, true)
+            }
+            if (bmp != null) cache.put(k, bmp) else synchronized(pending) { failedAt[k] = System.currentTimeMillis() }
             synchronized(pending) { pending.remove(k) }
             postInvalidate()
         }
@@ -154,7 +197,7 @@ class MapView(ctx: Context, private val dem: Dem) : View(ctx) {
     // ---------- drawing ----------
     override fun onDraw(c: Canvas) {
         c.drawColor(Color.rgb(16, 16, 20))
-        val tz = zoom.roundToInt().coerceIn(5, 12)
+        val tz = zoom.roundToInt().coerceIn(5, base.maxZ)
         val sc = 2.0.pow(zoom - tz).toFloat()
         val cx = worldX(cLon, tz.toDouble())
         val cy = worldY(cLat, tz.toDouble())
@@ -172,7 +215,7 @@ class MapView(ctx: Context, private val dem: Dem) : View(ctx) {
                 val l = ((tx * 256 - cx) * sc + width / 2.0).toFloat()
                 val t = ((ty * 256 - cy) * sc + height / 2.0).toFloat()
                 dst.set(l, t, l + 256 * sc + 1, t + 256 * sc + 1)
-                val bmp = shaded(tz, txw, ty)
+                val bmp = tileBitmap(base, tz, txw, ty)
                 if (bmp != null) c.drawBitmap(bmp, null, dst, paint) else c.drawRect(dst, grid)
             }
         }
@@ -188,6 +231,20 @@ class MapView(ctx: Context, private val dem: Dem) : View(ctx) {
         if (pa != null && pb != null) {
             val ax = sx(pa[1]); val ay = sy(pa[0]); val bx = sx(pb[1]); val by = sy(pb[0])
             c.drawLine(ax, ay, bx, by, line)
+        }
+        for (m in marks) {
+            val x = sx(m.lon)
+            val y = sy(m.lat)
+            if (x < -40 || y < -40 || x > width + 40 || y > height + 40) continue
+            dot.color = Color.WHITE
+            c.drawCircle(x, y, 15f, dot)
+            dot.color = types[m.typeId]?.color ?: Color.GRAY
+            c.drawCircle(x, y, 12f, dot)
+            if (zoom >= 9 && m.name.isNotEmpty()) {
+                val w = label.measureText(m.name)
+                c.drawRoundRect(x - w / 2 - 6, y + 18, x + w / 2 + 6, y + 18 + label.textSize + 6, 8f, 8f, labelBg)
+                c.drawText(m.name, x, y + 18 + label.textSize, label)
+            }
         }
         marker(c, pa, "A", Color.rgb(40, 180, 70))
         marker(c, pb, "B", Color.rgb(210, 50, 50))
@@ -210,7 +267,7 @@ class MapView(ctx: Context, private val dem: Dem) : View(ctx) {
     // ---------- gestures ----------
     private val scaler = ScaleGestureDetector(ctx, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(d: ScaleGestureDetector): Boolean {
-            zoom = (zoom + log2(d.scaleFactor.toDouble())).coerceIn(5.0, 13.0)
+            zoom = (zoom + log2(d.scaleFactor.toDouble())).coerceIn(5.0, 16.0)
             invalidate()
             return true
         }
@@ -229,6 +286,15 @@ class MapView(ctx: Context, private val dem: Dem) : View(ctx) {
         }
 
         override fun onSingleTapUp(e: MotionEvent): Boolean {
+            val reach = 40f
+            a?.let { if (Math.hypot((sx(it[1]) - e.x).toDouble(), (sy(it[0]) - e.y).toDouble()) < reach) { onPick?.invoke("A", null); return true } }
+            b?.let { if (Math.hypot((sx(it[1]) - e.x).toDouble(), (sy(it[0]) - e.y).toDouble()) < reach) { onPick?.invoke("B", null); return true } }
+            for (m in marks.asReversed()) {
+                if (Math.hypot((sx(m.lon) - e.x).toDouble(), (sy(m.lat) - e.y).toDouble()) < reach) {
+                    onPick?.invoke(null, m)
+                    return true
+                }
+            }
             val wx = worldX(cLon, zoom) + (e.x - width / 2.0)
             val wy = worldY(cLat, zoom) + (e.y - height / 2.0)
             onTap?.invoke(latOf(wy, zoom), lonOf(wx, zoom))
@@ -322,5 +388,83 @@ class ProfileView(ctx: Context) : View(ctx) {
         c.drawText("B  %.1f km".format(r.distM / 1000), width - 8f, height - 6f, txt)
         txt.textAlign = Paint.Align.LEFT
         c.drawText("%.0f m".format(hi), padL + 4, padT + txt.textSize, txt)
+    }
+}
+
+/** Heading tape that sits above the map (not on it). */
+class CompassView(ctx: Context) : View(ctx) {
+    var heading = 0f
+    var hasSensor = true
+    var weak = false
+    var trueNorth = true
+    var bearA: Float? = null
+    var bearB: Float? = null
+
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = Path()
+    private val names = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+
+    private fun card(h: Float) = names[((h + 22.5f) / 45f).toInt() % 8]
+
+    override fun onDraw(c: Canvas) {
+        c.drawColor(Color.rgb(14, 14, 18))
+        val sp = resources.displayMetrics.scaledDensity
+        p.textAlign = Paint.Align.CENTER
+        p.color = Color.WHITE
+        p.textSize = 16f * sp
+        p.typeface = Typeface.DEFAULT_BOLD
+        if (!hasSensor) {
+            c.drawText("No compass sensor on this phone", width / 2f, height / 2f + 6f * sp, p)
+            return
+        }
+        val h = ((heading % 360) + 360) % 360
+        c.drawText("%03d\u00b0 %s".format(h.toInt(), card(h)), width / 2f, 17f * sp, p)
+        p.textSize = 10f * sp
+        p.typeface = Typeface.DEFAULT
+        p.textAlign = Paint.Align.LEFT
+        p.color = if (weak) Color.rgb(255, 170, 60) else Color.LTGRAY
+        c.drawText((if (trueNorth) "TRUE" else "MAG") + if (weak) "  wave in a figure 8" else "", 8f, 13f * sp, p)
+
+        val ppd = width / 120f
+        val top = 24f * sp
+        val bottom = height - 4f
+        p.strokeWidth = 2f
+        p.textAlign = Paint.Align.CENTER
+        var d = (Math.floor((h - 60.0) / 5) * 5).toInt()
+        while (d <= h + 60) {
+            val x = width / 2f + (d - h) * ppd
+            val dd = ((d % 360) + 360) % 360
+            val major = dd % 15 == 0
+            p.color = if (dd == 0) Color.RED else Color.LTGRAY
+            c.drawLine(x, if (major) bottom - 16f * sp / 1.6f else bottom - 8f, x, bottom, p)
+            if (dd % 45 == 0) {
+                p.textSize = 12f * sp
+                c.drawText(card(dd.toFloat()), x, bottom - 22f * sp / 1.6f, p)
+            } else if (major) {
+                p.textSize = 9f * sp
+                c.drawText("$dd", x, bottom - 22f * sp / 1.6f, p)
+            }
+            d += 5
+        }
+        p.color = Color.YELLOW
+        path.reset()
+        path.moveTo(width / 2f - 9f, top - 2f)
+        path.lineTo(width / 2f + 9f, top - 2f)
+        path.lineTo(width / 2f, top + 9f)
+        path.close()
+        c.drawPath(path, p)
+        marker(c, bearA, h, ppd, Color.rgb(40, 200, 80), "A", top)
+        marker(c, bearB, h, ppd, Color.rgb(230, 60, 60), "B", top)
+    }
+
+    private fun marker(c: Canvas, b: Float?, h: Float, ppd: Float, color: Int, label: String, top: Float) {
+        if (b == null) return
+        val rel = ((b - h + 540f) % 360f) - 180f
+        val x = (width / 2f + rel.coerceIn(-58f, 58f) * ppd)
+        p.color = color
+        c.drawCircle(x, top + 16f, 11f, p)
+        p.color = Color.BLACK
+        p.textSize = 12f * resources.displayMetrics.scaledDensity
+        c.drawText(label, x, top + 16f + p.textSize * 0.35f, p)
     }
 }

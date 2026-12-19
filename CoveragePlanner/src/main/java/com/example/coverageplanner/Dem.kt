@@ -16,7 +16,7 @@ import kotlin.math.tan
 
 /** Elevation from free AWS "Terrarium" terrain tiles, cached on disk so repeat areas work offline. */
 class Dem(ctx: Context) {
-    private val dir = File(ctx.filesDir, "dem").also { it.mkdirs() }
+    val dir = File(ctx.filesDir, "dem").also { it.mkdirs() }
     private val mem = object : LinkedHashMap<Long, FloatArray>(160, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, FloatArray>?) = size > 150
     }
@@ -35,41 +35,56 @@ class Dem(ctx: Context) {
         }
     }
 
-    /** Tile elevations (256x256, metres). Returns null if not cached and net is false or the download fails. */
+    private fun fileOf(z: Int, x: Int, y: Int) = File(dir, "${z}_${x}_$y.png")
+
+    /** Make sure the tile is on disk. */
+    fun ensure(z: Int, x: Int, y: Int): Boolean {
+        val f = fileOf(z, x, y)
+        if (f.exists()) return true
+        if (!Net.online) return false
+        try {
+            val c = URL("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/$z/$x/$y.png").openConnection() as HttpURLConnection
+            c.connectTimeout = 8000
+            c.readTimeout = 15000
+            c.setRequestProperty("User-Agent", "CoveragePlanner/1.0")
+            if (c.responseCode == 200) {
+                val bytes = c.inputStream.use { it.readBytes() }
+                if (decode(bytes) != null) {
+                    f.writeBytes(bytes)
+                    c.disconnect()
+                    return true
+                }
+            }
+            c.disconnect()
+        } catch (t: Throwable) {
+        }
+        return false
+    }
+
+    /** Tile elevations (256x256, metres). Returns null if not on disk and net is false or the download fails. */
     fun tile(z: Int, x: Int, y: Int, net: Boolean): FloatArray? {
         val k = key(z, x, y)
         synchronized(mem) { mem[k]?.let { return it } }
-        val f = File(dir, "${z}_${x}_$y.png")
-        var data: FloatArray? = null
-        if (f.exists()) data = decode(f.readBytes())
-        if (data == null && net) {
-            try {
-                val c = URL("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/$z/$x/$y.png").openConnection() as HttpURLConnection
-                c.connectTimeout = 8000
-                c.readTimeout = 15000
-                c.setRequestProperty("User-Agent", "CoveragePlanner/1.0")
-                if (c.responseCode == 200) {
-                    val bytes = c.inputStream.use { it.readBytes() }
-                    data = decode(bytes)
-                    if (data != null) f.writeBytes(bytes)
-                }
-                c.disconnect()
-            } catch (t: Throwable) {
-            }
+        val f = fileOf(z, x, y)
+        if (!f.exists() && !(net && ensure(z, x, y))) return null
+        val data = decode(f.readBytes())
+        if (data == null) {
+            f.delete()
+            return null
         }
-        if (data != null) synchronized(mem) { mem[k] = data }
+        synchronized(mem) { mem[k] = data }
         return data
     }
 
     /** Download all tiles in the list; progress(done, total). Returns how many failed. */
-    fun prefetch(tiles: Collection<Triple<Int, Int, Int>>, progress: (Int, Int) -> Unit): Int {
+    fun prefetch(tiles: Collection<Triple<Int, Int, Int>>, cancel: () -> Boolean = { false }, progress: (Int, Int) -> Unit): Int {
         val total = tiles.size
         val done = AtomicInteger(0)
         val failed = AtomicInteger(0)
         val latch = CountDownLatch(total)
         for ((z, x, y) in tiles) {
             pool.execute {
-                if (tile(z, x, y, true) == null) failed.incrementAndGet()
+                if (!cancel() && !ensure(z, x, y)) failed.incrementAndGet()
                 progress(done.incrementAndGet(), total)
                 latch.countDown()
             }

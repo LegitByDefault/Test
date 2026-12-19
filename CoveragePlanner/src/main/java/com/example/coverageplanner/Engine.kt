@@ -168,7 +168,7 @@ object Prop {
     /** Radial coverage from a point. Receiver is link.b, transmitter link.a. */
     fun coverage(
         link: Link, la0: Double, lo0: Double, radiusM: Double, rays: Int, stepM: Double,
-        elev: (Double, Double) -> Double, progress: (Int) -> Unit
+        elev: (Double, Double) -> Double, progress: (Int) -> Unit, twoWay: Boolean = false
     ): List<Cov> {
         val out = ArrayList<Cov>(rays * 300)
         val n = (radiusM / stepM).toInt()
@@ -178,6 +178,7 @@ object Prop {
         val kr = link.k * Geo.R
         val lam = lambda(link.freqMhz)
         val txDbm = dbm(link.a.powerW)
+        val txDbmB = dbm(link.b.powerW)
         val gains = link.a.gainDbi + link.b.gainDbi - link.feederDb - link.extraLossDb
         g[0] = max(0.0, elev(la0, lo0))
         val ha = g[0] + link.a.heightM
@@ -193,7 +194,8 @@ object Prop {
                 val hb = g[j] + link.b.heightM
                 val diff = min(80.0, deygout(d, top, 0, j, ha, hb, lam, 0))
                 val pl = baseLoss(dj, link.freqMhz, link.a.heightM, link.b.heightM) + diff
-                out.add(Cov(az, dj, txDbm + gains - pl - link.sensDbm))
+                val rx = if (twoWay) min(txDbm, txDbmB) + gains - pl else txDbm + gains - pl
+                out.add(Cov(az, dj, rx - link.sensDbm))
             }
             progress(r + 1)
         }
