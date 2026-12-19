@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -70,6 +71,12 @@ class MainActivity : Activity() {
     internal var marks = mutableListOf<Mark>()
     internal var types = mutableListOf<MType>()
     internal var cancelDownload = false
+    internal var route = mutableListOf<DoubleArray>()
+    internal var reps = mutableListOf<Rep>()
+    internal lateinit var routeView: RouteView
+    internal lateinit var profileHost: FrameLayout
+    internal var ovHA: Double? = null
+    internal var ovHB: Double? = null
 
     internal fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -109,10 +116,16 @@ class MainActivity : Activity() {
         return b
     }
 
-    internal fun link(): Link = Link(
-        freqs[store.fIdx].first, eq(store.eqA), eq(store.eqB),
-        extraLossDb = store.clutter, sensDbm = store.sens, fadeDb = store.fade
-    )
+    internal fun link(): Link {
+        val a = eq(store.eqA)
+        val b = eq(store.eqB)
+        return Link(
+            freqs[store.fIdx].first,
+            ovHA?.let { Equip(a.name, a.powerW, it, a.gainDbi) } ?: a,
+            ovHB?.let { Equip(b.name, b.powerW, it, b.gainDbi) } ?: b,
+            extraLossDb = store.clutter, sensDbm = store.sens, fadeDb = store.fade
+        )
+    }
 
     // ---------- units ----------
     internal fun fd(m: Double) = if (store.units == 0) "%.1f km".format(m / 1000) else "%.1f mi".format(m / 1609.344)
@@ -127,12 +140,24 @@ class MainActivity : Activity() {
         marks = store.marks()
         types = store.types()
         map = MapView(this, dem, tiles)
-        map.cLat = store.mapLat
-        map.cLon = store.mapLon
-        map.zoom = store.mapZoom
+        if (store.hasView) {
+            map.cLat = store.mapLat
+            map.cLon = store.mapLon
+            map.zoom = store.mapZoom
+        } else {
+            map.cLat = 39.5
+            map.cLon = -98.35
+            map.zoom = 5.0
+        }
+        route = store.route()
+        reps = store.reps()
+        map.route = route
+        map.reps = reps
+        map.onPickRep = { showRepDialog(it) }
         map.base = Base.values()[store.base.coerceIn(0, 2)]
         pushMarks()
         profile = ProfileView(this)
+        routeView = RouteView(this)
         compass = CompassView(this)
         compass.visibility = if (store.compassOn) View.VISIBLE else View.GONE
         status = TextView(this)
@@ -147,6 +172,11 @@ class MainActivity : Activity() {
                     if (map.b == null) target = 'B'
                 }
                 'B' -> map.b = doubleArrayOf(lat, lon)
+                'R' -> {
+                    route.add(doubleArrayOf(lat, lon))
+                    store.saveRoute(route)
+                    routeChanged()
+                }
                 else -> showMarkerEditor(null, lat, lon)
             }
             pointsChanged()
@@ -155,7 +185,7 @@ class MainActivity : Activity() {
             if (kind != null) showPointDialog(kind) else if (m != null) showMarkerEditor(m, m.lat, m.lon)
         }
 
-        btnTarget = btn { target = when (target) { 'A' -> 'B'; 'B' -> 'M'; else -> 'A' }; refresh() }
+        btnTarget = btn { target = when (target) { 'A' -> 'B'; 'B' -> 'M'; 'M' -> 'R'; else -> 'A' }; refresh() }
         val btnGps = btn { locate { loc -> setPoint('A', loc.latitude, loc.longitude, true); status.text = "A set to your location." } }
         btnGps.text = "GPS \u2192 A"
         val btnPaste = btn { pasteB() }
@@ -173,6 +203,10 @@ class MainActivity : Activity() {
         btnAnalyze.text = "Analyze path A\u2194B"
         val btnCov = btn { coverage() }
         btnCov.text = "Run coverage"
+        val btnTools = btn { showTools() }
+        btnTools.text = "Tools"
+        val btnReps = btn { showRepeaters() }
+        btnReps.text = "Repeaters"
         val btnMarks = btn { showMarkerList() }
         btnMarks.text = "Markers"
         val btnOffline = btn { showOffline() }
@@ -192,7 +226,8 @@ class MainActivity : Activity() {
         controls.addView(row(btnFreq, btnRadius))
         controls.addView(row(btnCovMode))
         controls.addView(row(btnAnalyze, btnCov))
-        controls.addView(row(btnMarks, btnOffline, btnSettings))
+        controls.addView(row(btnTools, btnMarks, btnReps))
+        controls.addView(row(btnOffline, btnSettings))
         controls.addView(row(btnHelp, btnReset))
         controls.addView(status)
         val sv = ScrollView(this)
@@ -238,7 +273,11 @@ class MainActivity : Activity() {
         root.setPadding(0, dp(28), 0, 0)
         root.addView(compass, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)))
         root.addView(frame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 3f))
-        root.addView(profile, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(130)))
+        profileHost = FrameLayout(this)
+        profileHost.addView(profile, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        profileHost.addView(routeView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        routeView.visibility = View.GONE
+        root.addView(profileHost, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(130)))
         root.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 2f))
         setContentView(root)
         refresh()
@@ -253,7 +292,7 @@ class MainActivity : Activity() {
     }
 
     internal fun refresh() {
-        btnTarget.text = "Tap sets: " + when (target) { 'A' -> "A"; 'B' -> "B"; else -> "marker" }
+        btnTarget.text = "Tap sets: " + when (target) { 'A' -> "A"; 'B' -> "B"; 'M' -> "marker"; else -> "route" }
         btnEqA.text = "A: " + eq(store.eqA).name
         btnEqB.text = "B: " + eq(store.eqB).name
         btnFreq.text = "Freq: " + freqs[store.fIdx].second
@@ -264,6 +303,21 @@ class MainActivity : Activity() {
     }
 
     internal fun say(s: String) = runOnUiThread { status.text = s }
+
+    internal fun showProfileView() {
+        profile.visibility = View.VISIBLE
+        routeView.visibility = View.GONE
+    }
+
+    internal fun showRouteView() {
+        profile.visibility = View.GONE
+        routeView.visibility = View.VISIBLE
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        handleResult(requestCode, resultCode, data)
+    }
 
     internal fun pushMarks() {
         map.marks = marks
@@ -483,6 +537,7 @@ class MainActivity : Activity() {
                 val txt = summary(res, link) + if (failed > 0) "\nWarning: $failed terrain tiles are missing (counted as sea level). Connect once, or download this area in Offline maps." else ""
                 runOnUiThread {
                     profile.res = res
+                    showProfileView()
                     status.text = txt
                 }
             } catch (t: Throwable) {
@@ -493,7 +548,7 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun summary(r: PathResult, l: Link): String {
+    internal fun summary(r: PathResult, l: Link): String {
         val sb = StringBuilder()
         sb.append(r.verdict).append("  \u2022  ${fd(r.distM)}  \u2022  ${freqs[store.fIdx].second}\n")
         sb.append("A\u2192B: %.0f dBm at receiver, margin %.0f dB\n".format(r.rxAB, r.marginAB))
@@ -511,7 +566,7 @@ class MainActivity : Activity() {
     }
 
     // ---------- coverage ----------
-    private fun coverage() {
+    internal fun coverage() {
         val mode = store.covMode
         val fromA = mode == 0 || mode == 2
         val origin = if (fromA) map.a else map.b

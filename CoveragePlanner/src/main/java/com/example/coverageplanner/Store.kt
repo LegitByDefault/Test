@@ -6,7 +6,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class MType(val id: Int, var name: String, var color: Int)
-class Mark(val id: Long, var name: String, var typeId: Int, val lat: Double, val lon: Double, var note: String)
+class Mark(val id: Long, var name: String, var typeId: Int, val lat: Double, val lon: Double, var note: String, var radio: String = "Handheld 5 W")
+class Rep(val id: Long, var name: String, var call: String, var outMhz: Double, var inMhz: Double, var tone: String, val lat: Double, val lon: Double, var city: String, var note: String, val source: String)
 class Custom(val name: String, val power: Double, val height: Double, val gain: Double)
 
 class Store(ctx: Context) {
@@ -67,6 +68,7 @@ class Store(ctx: Context) {
     var mapZoom: Double
         get() = gd("mapZoom", 9.0)
         set(v) = pd("mapZoom", v)
+    val hasView: Boolean get() = sp.contains("mapLat")
     var lastType: Int
         get() = gi("lastType", 1)
         set(v) = pi("lastType", v)
@@ -131,7 +133,7 @@ class Store(ctx: Context) {
             val a = JSONArray(sp.getString("marks", "[]"))
             for (i in 0 until a.length()) {
                 val o = a.getJSONObject(i)
-                out.add(Mark(o.getLong("i"), o.getString("n"), o.getInt("t"), o.getDouble("la"), o.getDouble("lo"), o.optString("o", "")))
+                out.add(Mark(o.getLong("i"), o.getString("n"), o.getInt("t"), o.getDouble("la"), o.getDouble("lo"), o.optString("o", ""), o.optString("r", "Handheld 5 W")))
             }
         } catch (t: Throwable) {
         }
@@ -140,7 +142,49 @@ class Store(ctx: Context) {
 
     fun saveMarks(l: List<Mark>) {
         val a = JSONArray()
-        for (m in l) a.put(JSONObject().put("i", m.id).put("n", m.name).put("t", m.typeId).put("la", m.lat).put("lo", m.lon).put("o", m.note))
+        for (m in l) a.put(JSONObject().put("i", m.id).put("n", m.name).put("t", m.typeId).put("la", m.lat).put("lo", m.lon).put("o", m.note).put("r", m.radio))
         sp.edit().putString("marks", a.toString()).apply()
+    }
+
+    // ---------- route ----------
+    fun route(): MutableList<DoubleArray> {
+        val out = ArrayList<DoubleArray>()
+        try {
+            val a = JSONArray(sp.getString("route", "[]"))
+            for (i in 0 until a.length()) {
+                val o = a.getJSONArray(i)
+                out.add(doubleArrayOf(o.getDouble(0), o.getDouble(1)))
+            }
+        } catch (t: Throwable) {
+        }
+        return out
+    }
+
+    fun saveRoute(l: List<DoubleArray>) {
+        val a = JSONArray()
+        for (p in l) a.put(JSONArray().put(p[0]).put(p[1]))
+        sp.edit().putString("route", a.toString()).apply()
+    }
+
+    // ---------- repeaters ----------
+    fun reps(): MutableList<Rep> {
+        val out = ArrayList<Rep>()
+        try {
+            val a = JSONArray(sp.getString("reps", "[]"))
+            for (i in 0 until a.length()) {
+                val o = a.getJSONObject(i)
+                out.add(Rep(o.getLong("i"), o.getString("n"), o.optString("c", ""), o.getDouble("o"), o.optDouble("p", 0.0), o.optString("t", ""),
+                    o.getDouble("la"), o.getDouble("lo"), o.optString("y", ""), o.optString("x", ""), o.optString("s", "")))
+            }
+        } catch (t: Throwable) {
+        }
+        return out
+    }
+
+    fun saveReps(l: List<Rep>) {
+        val a = JSONArray()
+        for (r in l) a.put(JSONObject().put("i", r.id).put("n", r.name).put("c", r.call).put("o", r.outMhz).put("p", r.inMhz).put("t", r.tone)
+            .put("la", r.lat).put("lo", r.lon).put("y", r.city).put("x", r.note).put("s", r.source))
+        sp.edit().putString("reps", a.toString()).apply()
     }
 }

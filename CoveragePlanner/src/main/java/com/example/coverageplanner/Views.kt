@@ -65,6 +65,11 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
             invalidate()
         }
     var marks: List<Mark> = emptyList()
+    var reps: List<Rep> = emptyList()
+    var route: List<DoubleArray> = emptyList()
+    var routeData: RouteData? = null
+    var fadeDb = 10.0
+    var onPickRep: ((Rep) -> Unit)? = null
     var types: Map<Int, MType> = emptyMap()
 
     private var overlay: Bitmap? = null
@@ -83,6 +88,8 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
     private val grid = Paint()
     private val label = Paint(Paint.ANTI_ALIAS_FLAG)
     private val labelBg = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val dpath = Path()
+    private val rp = Paint(Paint.ANTI_ALIAS_FLAG)
 
     init {
         ovPaint.alpha = 150
@@ -139,16 +146,37 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
         return IntArray(3) { (tintC[i][it] + (tintC[i + 1][it] - tintC[i][it]) * t).toInt() }
     }
 
-    private fun render(z: Int, y: Int, e: FloatArray): Bitmap {
+    private fun render(z: Int, x: Int, y: Int, e: FloatArray): Bitmap {
         val n = 1 shl z
         val lat = latOf((y + 0.5) * 256.0, z.toDouble())
         val mpp = 156543.03392 * cos(Math.toRadians(lat)) / n
+        // padded 258x258 heights (borrowing the neighbours' edge rows) so shading is seamless across tiles
+        val pad = FloatArray(258 * 258)
+        for (j in 0 until 256) System.arraycopy(e, j * 256, pad, (j + 1) * 258 + 1, 256)
+        val nb = arrayOfNulls<FloatArray>(9)
+        for (ty in -1..1) {
+            for (tx in -1..1) {
+                if (tx == 0 && ty == 0) continue
+                val yy = y + ty
+                if (yy < 0 || yy >= n) continue
+                nb[(ty + 1) * 3 + (tx + 1)] = dem.tile(z, ((x + tx) % n + n) % n, yy, true)
+            }
+        }
+        for (j in -1..256) {
+            for (i in -1..256) {
+                if (i in 0..255 && j in 0..255) continue
+                val tx = if (i < 0) -1 else if (i > 255) 1 else 0
+                val ty = if (j < 0) -1 else if (j > 255) 1 else 0
+                val t = nb[(ty + 1) * 3 + (tx + 1)]
+                pad[(j + 1) * 258 + (i + 1)] = if (t != null) t[(j - ty * 256) * 256 + (i - tx * 256)] else e[j.coerceIn(0, 255) * 256 + i.coerceIn(0, 255)]
+            }
+        }
         val out = IntArray(65536)
         val sinAlt = sqrt(0.5)
         val cosAlt = sqrt(0.5)
         val sinAz = -sqrt(0.5)   // light from the north-west
         val cosAz = sqrt(0.5)
-        fun at(i: Int, j: Int) = e[j.coerceIn(0, 255) * 256 + i.coerceIn(0, 255)]
+        fun at(i: Int, j: Int) = pad[(j + 1) * 258 + (i + 1)]
         for (j in 0 until 256) {
             for (i in 0 until 256) {
                 val dx = ((at(i + 1, j - 1) + 2 * at(i + 1, j) + at(i + 1, j + 1)) -
@@ -183,7 +211,7 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
         pool.execute {
             val bmp: Bitmap? = if (b == Base.TERRAIN) {
                 val e = dem.tile(z, x, y, true)
-                if (e != null) render(z, y, e) else null
+                if (e != null) render(z, x, y, e) else null
             } else {
                 tiles.bitmap(b, z, x, y, true)
             }
@@ -232,6 +260,31 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
             val ax = sx(pa[1]); val ay = sy(pa[0]); val bx = sx(pb[1]); val by = sy(pb[0])
             c.drawLine(ax, ay, bx, by, line)
         }
+        drawRoute(c)
+        for (r in reps) {
+            val x = sx(r.lon)
+            val y = sy(r.lat)
+            if (x < -40 || y < -40 || x > width + 40 || y > height + 40) continue
+            dpath.reset()
+            dpath.moveTo(x, y - 17f)
+            dpath.lineTo(x + 14f, y)
+            dpath.lineTo(x, y + 17f)
+            dpath.lineTo(x - 14f, y)
+            dpath.close()
+            dot.color = Color.WHITE
+            dot.style = Paint.Style.STROKE
+            dot.strokeWidth = 5f
+            c.drawPath(dpath, dot)
+            dot.style = Paint.Style.FILL
+            dot.color = Color.rgb(156, 39, 176)
+            c.drawPath(dpath, dot)
+            val nm = r.call.ifEmpty { r.name }
+            if (zoom >= 9 && nm.isNotEmpty()) {
+                val w = label.measureText(nm)
+                c.drawRoundRect(x - w / 2 - 6, y + 20, x + w / 2 + 6, y + 20 + label.textSize + 6, 8f, 8f, labelBg)
+                c.drawText(nm, x, y + 20 + label.textSize, label)
+            }
+        }
         for (m in marks) {
             val x = sx(m.lon)
             val y = sy(m.lat)
@@ -248,6 +301,30 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
         }
         marker(c, pa, "A", Color.rgb(40, 180, 70))
         marker(c, pb, "B", Color.rgb(210, 50, 50))
+    }
+
+    private fun drawRoute(c: Canvas) {
+        rp.style = Paint.Style.STROKE
+        rp.strokeCap = Paint.Cap.ROUND
+        rp.strokeWidth = 9f
+        val rd = routeData
+        val m = rd?.margin
+        if (rd != null && m != null && rd.lat.size > 1) {
+            for (i in 0 until rd.lat.size - 1) {
+                rp.color = marginColor(min(m[i], m[i + 1]), fadeDb)
+                c.drawLine(sx(rd.lon[i]), sy(rd.lat[i]), sx(rd.lon[i + 1]), sy(rd.lat[i + 1]), rp)
+            }
+        } else if (route.size > 1) {
+            rp.color = Color.rgb(0, 229, 255)
+            for (i in 0 until route.size - 1) c.drawLine(sx(route[i][1]), sy(route[i][0]), sx(route[i + 1][1]), sy(route[i + 1][0]), rp)
+        }
+        rp.style = Paint.Style.FILL
+        for ((i, p) in route.withIndex()) {
+            rp.color = Color.WHITE
+            c.drawCircle(sx(p[1]), sy(p[0]), 9f, rp)
+            rp.color = if (i == 0) Color.rgb(40, 180, 70) else if (i == route.size - 1) Color.rgb(230, 60, 60) else Color.rgb(0, 150, 190)
+            c.drawCircle(sx(p[1]), sy(p[0]), 6f, rp)
+        }
     }
 
     private fun sx(lon: Double) = (worldX(lon, zoom) - worldX(cLon, zoom) + width / 2.0).toFloat()
@@ -289,6 +366,12 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
             val reach = 40f
             a?.let { if (Math.hypot((sx(it[1]) - e.x).toDouble(), (sy(it[0]) - e.y).toDouble()) < reach) { onPick?.invoke("A", null); return true } }
             b?.let { if (Math.hypot((sx(it[1]) - e.x).toDouble(), (sy(it[0]) - e.y).toDouble()) < reach) { onPick?.invoke("B", null); return true } }
+            for (r in reps) {
+                if (Math.hypot((sx(r.lon) - e.x).toDouble(), (sy(r.lat) - e.y).toDouble()) < reach) {
+                    onPickRep?.invoke(r)
+                    return true
+                }
+            }
             for (m in marks.asReversed()) {
                 if (Math.hypot((sx(m.lon) - e.x).toDouble(), (sy(m.lat) - e.y).toDouble()) < reach) {
                     onPick?.invoke(null, m)
@@ -466,5 +549,64 @@ class CompassView(ctx: Context) : View(ctx) {
         p.color = Color.BLACK
         p.textSize = 12f * resources.displayMetrics.scaledDensity
         c.drawText(label, x, top + 16f + p.textSize * 0.35f, p)
+    }
+}
+
+fun marginColor(m: Double, fade: Double): Int = when {
+    m >= fade -> Color.rgb(50, 210, 80)
+    m >= 0 -> Color.rgb(245, 215, 40)
+    else -> Color.rgb(225, 60, 60)
+}
+
+/** Elevation profile of a route, colored by radio contact with the base (A). */
+class RouteView(ctx: Context) : View(ctx) {
+    var data: RouteData? = null
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var fade = 10.0
+    var info = ""
+        set(v) {
+            field = v
+            invalidate()
+        }
+
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun onDraw(c: Canvas) {
+        c.drawColor(Color.rgb(12, 12, 16))
+        p.textSize = 10f * resources.displayMetrics.scaledDensity
+        val r = data
+        if (r == null) {
+            p.color = Color.LTGRAY
+            p.textAlign = Paint.Align.CENTER
+            c.drawText("Set Tap sets: route, tap your path, then Tools > Route comms check", width / 2f, height / 2f, p)
+            return
+        }
+        val n = r.e.size
+        val lo = r.e.min() - 5
+        val hi = r.e.max() + 10
+        val padB = p.textSize * 1.6f
+        val padT = p.textSize * 1.5f
+        fun px(d: Double) = (d / r.total * width).toFloat()
+        fun py(v: Double) = (padT + (1 - (v - lo) / (hi - lo)) * (height - padB - padT)).toFloat()
+        val m = r.margin
+        for (i in 0 until n - 1) {
+            p.color = if (m != null) marginColor(min(m[i], m[i + 1]), fade) else Color.rgb(120, 95, 70)
+            p.style = Paint.Style.FILL
+            c.drawRect(px(r.d[i]), py(r.e[i]), px(r.d[i + 1]) + 1f, height - padB, p)
+        }
+        p.color = Color.WHITE
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 3f
+        for (i in 0 until n - 1) c.drawLine(px(r.d[i]), py(r.e[i]), px(r.d[i + 1]), py(r.e[i + 1]), p)
+        p.style = Paint.Style.FILL
+        p.color = Color.LTGRAY
+        p.textAlign = Paint.Align.LEFT
+        c.drawText(info, 6f, padT - 4f, p)
+        c.drawText("start", 6f, height - 6f, p)
+        p.textAlign = Paint.Align.RIGHT
+        c.drawText("%.1f km".format(r.total / 1000), width - 6f, height - 6f, p)
     }
 }

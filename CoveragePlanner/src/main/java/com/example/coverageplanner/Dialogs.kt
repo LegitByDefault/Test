@@ -157,14 +157,24 @@ internal fun MainActivity.showSettings() {
 
 // ---------- Reset ----------
 internal fun MainActivity.showReset() {
-    val items = arrayOf("Clear coverage overlay", "Clear points A and B", "Clear everything on the map (A, B, coverage, results)", "Delete ALL markers")
+    val items = arrayOf("Clear coverage overlay", "Clear points A and B", "Clear the route", "Clear everything on the map (A, B, route, coverage, results)", "Delete ALL markers")
     AlertDialog.Builder(this).setTitle("Reset / clear").setItems(items) { _, i ->
         when (i) {
             0 -> clearCoverage()
             1 -> clearPoints()
             2 -> {
+                route.clear()
+                store.saveRoute(route)
+                routeChanged()
+                showProfileView()
+            }
+            3 -> {
                 clearCoverage()
                 clearPoints()
+                route.clear()
+                store.saveRoute(route)
+                routeChanged()
+                showProfileView()
                 status.text = "Cleared."
             }
             else -> confirm("Delete all ${marks.size} markers? This can't be undone.", "Delete") {
