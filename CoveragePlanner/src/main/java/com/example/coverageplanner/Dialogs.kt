@@ -83,16 +83,24 @@ POINTS
 \u2022 Paste coords \u2192 B reads your clipboard. It understands decimal degrees, degrees+minutes, DMS, N/S/E/W letters, UTM, MGRS, and map links (Google, Apple, OSM, geo:). If a longitude has no W or minus sign and the place would be far from here, it assumes West.
 \u2022 Copy A / Copy B copies coordinates plus a map link, ready to paste into a text message. Tap A or B on the map for more options.
 
-COVERAGE MODES
-\u2022 from A / from B: where a receiver like the other radio hears this one.
-\u2022 two-way: the weaker direction, which is what a real conversation needs.
+COVERAGE
+\u2022 Tap the Coverage button to choose: from A, from B, two-way (the weaker direction, which is what a real conversation needs), or both A and B drawn in two color sets.
+\u2022 Tap the Radius button to pick a size. Auto sizes the circle to the radio's own horizon (up to 150 km); pick a number, or Custom for anything up to about 400. Big circles use coarser terrain.
+\u2022 Green = reliable, yellow = usable. Both-A-and-B: A is green/yellow, B is cyan/purple.
+\u2022 A long clear link, like ridge to ridge, can reach much farther than flat ground does. The model accounts for how high each antenna really stands above its surroundings.
+
+BLOCKING TERRAIN
+When the path is blocked, a pulsing red ! marks the ridge on the map. Tap it to save it as a marker, copy its coordinates, or find relay spots.
+
+RADIOS ON THE MAP
+Tap any marker and tick "This marker is a radio", then pick its radio. A, B and radio markers all join the team link matrix (with link lines and optional coverage for each) and the antenna height what-if.
 
 MAP
 \u2022 Terrain: shaded relief, works anywhere. Satellite and Topo (US only) show trees, buildings, trails. Use them to judge what the model can't see.
 \u2022 Offline maps downloads an area so everything works with no signal. GPS and compass never need signal.
 
 MARKERS
-Tap sets: marker, then tap the map to drop one. Each marker has a type with its own color (Settings > Marker types). Tap a marker to edit, copy its coordinates, or make it A or B.
+Tap sets: marker, then tap the map to drop one. Each marker has a type with its own color and symbol (Settings > Marker types): danger, water, camp, extraction, radio, repeater and more. Tap a marker to edit, copy its coordinates, or make it A or B.
 
 COMPASS
 The strip above the map. Tap the N button to hide or show it. Hold the phone flat or upright; if it says to wave in a figure 8, do that to calibrate. Settings switches between true and magnetic north (Alaska's declination is large, so it matters).
@@ -224,6 +232,8 @@ internal fun MainActivity.showPointDialog(kind: String) {
 }
 
 // ---------- Markers ----------
+internal fun MainActivity.typeLabel(t: MType) = (glyph(t.symbol).ifEmpty { "\u25cf" }) + " " + t.name
+
 internal fun MainActivity.showMarkerEditor(m: Mark?, lat: Double, lon: Double) {
     val c = vbox()
     var typeId = m?.typeId ?: (if (types.any { it.id == store.lastType }) store.lastType else types[0].id)
@@ -232,7 +242,7 @@ internal fun MainActivity.showMarkerEditor(m: Mark?, lat: Double, lon: Double) {
     val bType = button("") {}
     fun upd() {
         val t = types.first { it.id == typeId }
-        bType.text = "\u25cf Type: ${t.name}  (tap to change)"
+        bType.text = "Type: ${typeLabel(t)}  (tap to change)"
         bType.setTextColor(t.color)
     }
     bType.setOnClickListener {
@@ -241,10 +251,28 @@ internal fun MainActivity.showMarkerEditor(m: Mark?, lat: Double, lon: Double) {
         upd()
     }
     upd()
+    var radioName = m?.radio ?: "Handheld 5 W"
+    val cbRadio = CheckBox(this)
+    cbRadio.text = "This marker is a radio (used by the team link matrix and the height what-if)"
+    cbRadio.isChecked = m?.isRadio ?: false
+    val bRadio = button("") {}
+    fun updR() {
+        bRadio.text = "Radio here: $radioName  (tap to change)"
+        bRadio.visibility = if (cbRadio.isChecked) View.VISIBLE else View.GONE
+    }
+    bRadio.setOnClickListener {
+        val names = equips().map { it.name }
+        radioName = names[(names.indexOf(radioName) + 1) % names.size]
+        updR()
+    }
+    cbRadio.setOnCheckedChangeListener { _, _ -> updR() }
+    updR()
     c.addView(label(Coords.format(lat, lon, store.coordFmt)))
     c.addView(name)
     c.addView(bType)
     c.addView(note)
+    c.addView(cbRadio)
+    c.addView(bRadio)
     lateinit var d: AlertDialog
     if (m != null) {
         c.addView(button("Set as A") { d.dismiss(); setPoint('A', m.lat, m.lon, false) })
@@ -266,11 +294,13 @@ internal fun MainActivity.showMarkerEditor(m: Mark?, lat: Double, lon: Double) {
         val nm = name.text.toString().trim().ifEmpty { t.name }
         store.lastType = typeId
         if (m == null) {
-            marks.add(Mark(System.currentTimeMillis(), nm, typeId, lat, lon, note.text.toString().trim()))
+            marks.add(Mark(System.currentTimeMillis(), nm, typeId, lat, lon, note.text.toString().trim(), radioName, cbRadio.isChecked))
         } else {
             m.name = nm
             m.typeId = typeId
             m.note = note.text.toString().trim()
+            m.radio = radioName
+            m.isRadio = cbRadio.isChecked
         }
         store.saveMarks(marks)
         pushMarks()
@@ -288,14 +318,14 @@ internal fun MainActivity.showMarkerList() {
     for (m in marks.sortedBy { it.name.lowercase() }) {
         val t = types.firstOrNull { it.id == m.typeId }
         val dist = fd(Geo.dist(map.cLat, map.cLon, m.lat, m.lon))
-        val b = button("\u25cf ${m.name}  \u2022  ${t?.name ?: "?"}  \u2022  $dist from map center") {
+        val b = button("${if (t != null) typeLabel(t) else "?"}  ${m.name}${if (m.isRadio) "  [radio]" else ""}  \u2022  $dist away") {
             d.dismiss()
             map.centerOn(m.lat, m.lon, max(map.zoom, 12.0))
         }
         b.setTextColor(t?.color ?: Color.GRAY)
         c.addView(b)
     }
-    c.addView(button("Marker types and colors") { d.dismiss(); showTypes() })
+    c.addView(button("Marker types, colors and symbols") { d.dismiss(); showTypes() })
     d = dialog("Markers", c, "Close")
 }
 
@@ -308,9 +338,9 @@ private val palette = intArrayOf(
 internal fun MainActivity.showTypes() {
     val c = vbox()
     lateinit var d: AlertDialog
-    c.addView(label("Each marker has a type. The type sets its color and meaning."))
+    c.addView(label("Each marker has a type. The type sets its color and symbol."))
     for (t in types) {
-        val b = button("\u25cf ${t.name}") { d.dismiss(); showTypeEditor(t) }
+        val b = button(typeLabel(t)) { d.dismiss(); showTypeEditor(t) }
         b.setTextColor(t.color)
         c.addView(b)
     }
@@ -321,9 +351,11 @@ internal fun MainActivity.showTypes() {
 internal fun MainActivity.showTypeEditor(t: MType?) {
     val c = vbox()
     var color = t?.color ?: palette[2]
+    var symbol = t?.symbol ?: "dot"
     val name = input("Name (e.g. Camp, Repeater site, Hazard)", t?.name ?: "", 0)
     val hex = input("#RRGGBB", "#%06X".format(color and 0xFFFFFF), 0)
     val swatches = ArrayList<Pair<View, Int>>()
+    val symBtns = ArrayList<Pair<Button, String>>()
     fun mark() {
         for ((v, col) in swatches) {
             val g = GradientDrawable()
@@ -332,9 +364,31 @@ internal fun MainActivity.showTypeEditor(t: MType?) {
             g.setStroke(if (col == color) px(4) else px(1), if (col == color) Color.WHITE else Color.GRAY)
             v.background = g
         }
+        for ((b, sy) in symBtns) {
+            val g = GradientDrawable()
+            g.cornerRadius = px(8).toFloat()
+            g.setColor(if (sy == symbol) color else Color.argb(60, 255, 255, 255))
+            g.setStroke(if (sy == symbol) px(3) else px(1), if (sy == symbol) Color.WHITE else Color.GRAY)
+            b.background = g
+        }
         hex.setText("#%06X".format(color and 0xFFFFFF))
     }
     c.addView(name)
+    c.addView(label("Pick a symbol"))
+    var srow: LinearLayout? = null
+    for ((i, sp) in SYMBOLS.withIndex()) {
+        if (i % 5 == 0) {
+            srow = LinearLayout(this)
+            srow.orientation = LinearLayout.HORIZONTAL
+            c.addView(srow)
+        }
+        val b = Button(this)
+        b.text = sp.second.ifEmpty { "\u25cf" }
+        b.textSize = 20f
+        b.setOnClickListener { symbol = sp.first; mark() }
+        srow!!.addView(b, LinearLayout.LayoutParams(px(56), px(56)).also { it.setMargins(px(3), px(3), px(3), px(3)) })
+        symBtns.add(Pair(b, sp.first))
+    }
     c.addView(label("Pick a color"))
     var rowL: LinearLayout? = null
     for ((i, col) in palette.withIndex()) {
@@ -369,10 +423,11 @@ internal fun MainActivity.showTypeEditor(t: MType?) {
         val col = typed ?: color
         val nm = name.text.toString().trim().ifEmpty { "Type" }
         if (t == null) {
-            types.add(MType((types.maxOfOrNull { it.id } ?: 0) + 1, nm, col))
+            types.add(MType((types.maxOfOrNull { it.id } ?: 0) + 1, nm, col, symbol))
         } else {
             t.name = nm
             t.color = col
+            t.symbol = symbol
         }
         store.saveTypes(types)
         pushMarks()
@@ -383,31 +438,37 @@ internal fun MainActivity.showTypeEditor(t: MType?) {
 internal fun MainActivity.showRadios() {
     val c = vbox()
     lateinit var d: AlertDialog
-    c.addView(label("Built in: handheld, pack whip, two manpacks, mobile, base, repeater. Add your own below. They appear when you tap the A: and B: buttons."))
+    val imp = store.units == 1
+    c.addView(label("Built in: handheld, pack whip, two manpacks, mobile, base, repeater. Add your own below. Yours show up when you tap the A: and B: buttons, and in each radio marker's settings."))
     val list = store.customs()
     for (r in list) {
-        c.addView(button("Delete: ${r.name}  (${r.power} W, ${r.height} m, ${r.gain} dBi)") {
+        c.addView(button("Delete: ${r.name}  (${r.power} W, ${fh(r.height)}, ${r.gain} dBi)") {
             list.remove(r)
             store.saveCustoms(list)
             d.dismiss()
             showRadios()
         })
     }
-    val n = input("Name (e.g. My manpack)", "", 0)
-    val p = input("Power (W)", "20", 1)
-    val h = input("Antenna height above ground (m)", "1.9", 1)
-    val g = input("Antenna gain (dBi, 0 for a plain whip)", "2", 1)
-    c.addView(label("Add a radio"))
+    c.addView(label("ADD A RADIO", 15f))
+    val n = input("e.g. My manpack", "", 0)
+    val p = input("watts", "20", 1)
+    val h = input(if (imp) "feet" else "meters", if (imp) "6" else "1.9", 1)
+    val g = input("dBi", "2", 1)
+    c.addView(label("Name: anything you like"))
     c.addView(n)
+    c.addView(label("Power: what the radio puts out, in watts. A handheld is 5, a manpack 10 to 50."))
     c.addView(p)
+    c.addView(label("Antenna height: how high the antenna sits above the ground, in ${if (imp) "feet" else "meters"}. A handheld held up is about ${if (imp) "6 ft" else "1.8 m"}; a pack whip about ${if (imp) "6 ft" else "1.9 m"}; a roof antenna about ${if (imp) "7 ft" else "2 m"}; a mast is whatever it is."))
     c.addView(h)
+    c.addView(label("Antenna gain: how much the antenna focuses the signal, in dBi. Use 0 for a plain whip or the rubber duck that came with the radio, about 2 to 3 for a good vehicle or pack antenna."))
     c.addView(g)
     c.addView(button("Add radio") {
         val name = n.text.toString().trim()
         if (name.isEmpty() || builtin.any { it.name == name } || list.any { it.name == name }) {
             Toast.makeText(this, "Give it a new, unique name", Toast.LENGTH_SHORT).show()
         } else {
-            list.add(Custom(name, num(p, 5.0), num(h, 1.8), num(g, 0.0)))
+            val hv = num(h, if (imp) 6.0 else 1.9)
+            list.add(Custom(name, num(p, 5.0), if (imp) hv / 3.28084 else hv, num(g, 0.0)))
             store.saveCustoms(list)
             d.dismiss()
             showRadios()
@@ -458,7 +519,7 @@ internal fun MainActivity.showOffline() {
     fun bnds(): DoubleArray {
         val a = map.a
         if (areaMode == 1 && a != null) {
-            val r = radii[store.rIdx] * 1000.0 + 2000.0
+            val r = max(store.radiusKm, 25.0) * 1000.0 + 2000.0
             val dLat = r / 111320.0
             val dLon = r / (111320.0 * cos(Math.toRadians(a[0])))
             return doubleArrayOf(a[0] - dLat, a[0] + dLat, a[1] - dLon, a[1] + dLon)
@@ -476,7 +537,7 @@ internal fun MainActivity.showOffline() {
 
     lateinit var bGo: Button
     fun upd() {
-        bArea.text = "Area: " + if (areaMode == 0) "what's on screen now" else "circle around A (${radii[store.rIdx]} km + 2 km)"
+        bArea.text = "Area: " + if (areaMode == 0) "what's on screen now" else "circle around A (${if (store.radiusKm > 0) radiusLabel() else "25 km"} + 2 km)"
         bZ.text = "Imagery detail: up to zoom $maxZ  " + when (maxZ) { 12 -> "(coarse)"; 13 -> "(medium)"; 14 -> "(good)"; else -> "(fine, big)" }
         val t = totals()
         val total = t[0] + t[1] + t[2]

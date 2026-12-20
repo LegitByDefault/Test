@@ -5,8 +5,16 @@ import android.graphics.Color
 import org.json.JSONArray
 import org.json.JSONObject
 
-class MType(val id: Int, var name: String, var color: Int)
-class Mark(val id: Long, var name: String, var typeId: Int, val lat: Double, val lon: Double, var note: String, var radio: String = "Handheld 5 W")
+class MType(val id: Int, var name: String, var color: Int, var symbol: String = "dot")
+
+val SYMBOLS = listOf(
+    "dot" to "", "danger" to "\u26A0\uFE0F", "water" to "\uD83D\uDCA7", "camp" to "\u26FA", "extraction" to "\uD83D\uDE81",
+    "radio" to "\uD83D\uDCFB", "repeater" to "\uD83D\uDCE1", "vehicle" to "\uD83D\uDE97", "peak" to "\u26F0\uFE0F",
+    "trailhead" to "\uD83D\uDEA9", "medical" to "\uD83C\uDFE5", "cache" to "\uD83D\uDCE6", "lookout" to "\uD83D\uDD2D", "star" to "\u2B50"
+)
+
+fun glyph(sym: String): String = SYMBOLS.firstOrNull { it.first == sym }?.second ?: ""
+class Mark(val id: Long, var name: String, var typeId: Int, val lat: Double, val lon: Double, var note: String, var radio: String = "Handheld 5 W", var isRadio: Boolean = false)
 class Rep(val id: Long, var name: String, var call: String, var outMhz: Double, var inMhz: Double, var tone: String, val lat: Double, val lon: Double, var city: String, var note: String, val source: String)
 class Custom(val name: String, val power: Double, val height: Double, val gain: Double)
 
@@ -69,6 +77,9 @@ class Store(ctx: Context) {
         get() = gd("mapZoom", 9.0)
         set(v) = pd("mapZoom", v)
     val hasView: Boolean get() = sp.contains("mapLat")
+    var radiusKm: Double
+        get() = gd("radiusKm", 0.0)
+        set(v) = pd("radiusKm", v)
     var lastType: Int
         get() = gi("lastType", 1)
         set(v) = pi("lastType", v)
@@ -104,17 +115,29 @@ class Store(ctx: Context) {
             val a = JSONArray(sp.getString("types", "[]"))
             for (i in 0 until a.length()) {
                 val o = a.getJSONObject(i)
-                out.add(MType(o.getInt("i"), o.getString("n"), o.getInt("c")))
+                out.add(MType(o.getInt("i"), o.getString("n"), o.getInt("c"), o.optString("s", "dot")))
             }
         } catch (t: Throwable) {
         }
         if (out.isEmpty()) {
-            out.add(MType(1, "Waypoint", Color.rgb(255, 152, 0)))
-            out.add(MType(2, "Camp", Color.rgb(46, 160, 67)))
-            out.add(MType(3, "Station / repeater", Color.rgb(156, 39, 176)))
-            out.add(MType(4, "Hazard", Color.rgb(211, 47, 47)))
-            out.add(MType(5, "Water", Color.rgb(33, 150, 243)))
-            out.add(MType(6, "Trailhead", Color.rgb(121, 85, 72)))
+            out.add(MType(1, "Waypoint", Color.rgb(255, 152, 0), "dot"))
+            out.add(MType(2, "Camp", Color.rgb(46, 160, 67), "camp"))
+            out.add(MType(3, "Station / repeater", Color.rgb(156, 39, 176), "repeater"))
+            out.add(MType(4, "Hazard", Color.rgb(211, 47, 47), "danger"))
+            out.add(MType(5, "Water", Color.rgb(33, 150, 243), "water"))
+            out.add(MType(6, "Trailhead", Color.rgb(121, 85, 72), "trailhead"))
+            out.add(MType(7, "Extraction", Color.rgb(0, 150, 136), "extraction"))
+            out.add(MType(8, "Radio", Color.rgb(63, 81, 181), "radio"))
+            sp.edit().putBoolean("symMig", true).apply()
+            saveTypes(out)
+        } else if (!sp.getBoolean("symMig", false)) {
+            // older installs: give the original types their symbols and add the new ones
+            val bySym = mapOf("Camp" to "camp", "Station / repeater" to "repeater", "Hazard" to "danger", "Water" to "water", "Trailhead" to "trailhead")
+            for (t in out) if (t.symbol == "dot") t.symbol = bySym[t.name] ?: "dot"
+            var next = (out.maxOfOrNull { it.id } ?: 0) + 1
+            if (out.none { it.name == "Extraction" }) out.add(MType(next++, "Extraction", Color.rgb(0, 150, 136), "extraction"))
+            if (out.none { it.name == "Radio" }) out.add(MType(next, "Radio", Color.rgb(63, 81, 181), "radio"))
+            sp.edit().putBoolean("symMig", true).apply()
             saveTypes(out)
         }
         return out
@@ -122,7 +145,7 @@ class Store(ctx: Context) {
 
     fun saveTypes(l: List<MType>) {
         val a = JSONArray()
-        for (t in l) a.put(JSONObject().put("i", t.id).put("n", t.name).put("c", t.color))
+        for (t in l) a.put(JSONObject().put("i", t.id).put("n", t.name).put("c", t.color).put("s", t.symbol))
         sp.edit().putString("types", a.toString()).apply()
     }
 
@@ -133,7 +156,7 @@ class Store(ctx: Context) {
             val a = JSONArray(sp.getString("marks", "[]"))
             for (i in 0 until a.length()) {
                 val o = a.getJSONObject(i)
-                out.add(Mark(o.getLong("i"), o.getString("n"), o.getInt("t"), o.getDouble("la"), o.getDouble("lo"), o.optString("o", ""), o.optString("r", "Handheld 5 W")))
+                out.add(Mark(o.getLong("i"), o.getString("n"), o.getInt("t"), o.getDouble("la"), o.getDouble("lo"), o.optString("o", ""), o.optString("r", "Handheld 5 W"), o.optBoolean("q", false)))
             }
         } catch (t: Throwable) {
         }
@@ -142,7 +165,7 @@ class Store(ctx: Context) {
 
     fun saveMarks(l: List<Mark>) {
         val a = JSONArray()
-        for (m in l) a.put(JSONObject().put("i", m.id).put("n", m.name).put("t", m.typeId).put("la", m.lat).put("lo", m.lon).put("o", m.note).put("r", m.radio))
+        for (m in l) a.put(JSONObject().put("i", m.id).put("n", m.name).put("t", m.typeId).put("la", m.lat).put("lo", m.lon).put("o", m.note).put("r", m.radio).put("q", m.isRadio))
         sp.edit().putString("marks", a.toString()).apply()
     }
 

@@ -42,6 +42,9 @@ fun latOf(wy: Double, z: Double): Double {
     return Math.toDegrees(atan(sinh(n)))
 }
 
+class Ov(val bmp: Bitmap, val x: Double, val y: Double, val z: Int)
+class LinkLine(val la1: Double, val lo1: Double, val la2: Double, val lo2: Double, val margin: Double)
+
 class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : View(ctx) {
     companion object {
         const val OZ = 11
@@ -72,9 +75,22 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
     var onPickRep: ((Rep) -> Unit)? = null
     var types: Map<Int, MType> = emptyMap()
 
-    private var overlay: Bitmap? = null
-    private var ovX = 0.0
-    private var ovY = 0.0
+    var overlays: List<Ov> = emptyList()
+        set(v) {
+            field = v
+            postInvalidate()
+        }
+    var links: List<LinkLine> = emptyList()
+        set(v) {
+            field = v
+            postInvalidate()
+        }
+    var blocker: DoubleArray? = null
+        set(v) {
+            field = v
+            postInvalidate()
+        }
+    var onPickBlocker: (() -> Unit)? = null
     private val cache = LruCache<Long, Bitmap>(90)
     private val pending = HashSet<Long>()
     private val failedAt = HashMap<Long, Long>()
@@ -89,10 +105,15 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
     private val label = Paint(Paint.ANTI_ALIAS_FLAG)
     private val labelBg = Paint(Paint.ANTI_ALIAS_FLAG)
     private val dpath = Path()
+    private val emoji = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rp = Paint(Paint.ANTI_ALIAS_FLAG)
 
     init {
         ovPaint.alpha = 150
+        ovPaint.isFilterBitmap = true
+        paint.isFilterBitmap = true
+        emoji.textAlign = Paint.Align.CENTER
+        emoji.textSize = 15f * resources.displayMetrics.scaledDensity
         line.color = Color.WHITE
         line.strokeWidth = 4f
         line.style = Paint.Style.STROKE
@@ -128,13 +149,6 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
             latOf(wy + height / 2.0, zoom), latOf(wy - height / 2.0, zoom),
             lonOf(wx - width / 2.0, zoom), lonOf(wx + width / 2.0, zoom)
         )
-    }
-
-    fun setOverlay(bmp: Bitmap?, x: Double, y: Double) {
-        overlay = bmp
-        ovX = x
-        ovY = y
-        postInvalidate()
     }
 
     // ---------- terrain tiles ----------
@@ -247,12 +261,12 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
                 if (bmp != null) c.drawBitmap(bmp, null, dst, paint) else c.drawRect(dst, grid)
             }
         }
-        overlay?.let {
-            val s = 2.0.pow(zoom - OZ)
-            val l = ((ovX - worldX(cLon, OZ.toDouble())) * s + width / 2.0).toFloat()
-            val t = ((ovY - worldY(cLat, OZ.toDouble())) * s + height / 2.0).toFloat()
-            dst.set(l, t, l + (it.width * s).toFloat(), t + (it.height * s).toFloat())
-            c.drawBitmap(it, null, dst, ovPaint)
+        for (o in overlays) {
+            val s2 = 2.0.pow(zoom - o.z)
+            val l = ((o.x - worldX(cLon, o.z.toDouble())) * s2 + width / 2.0).toFloat()
+            val t = ((o.y - worldY(cLat, o.z.toDouble())) * s2 + height / 2.0).toFloat()
+            dst.set(l, t, l + (o.bmp.width * s2).toFloat(), t + (o.bmp.height * s2).toFloat())
+            c.drawBitmap(o.bmp, null, dst, ovPaint)
         }
         val pa = a
         val pb = b
@@ -261,6 +275,20 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
             c.drawLine(ax, ay, bx, by, line)
         }
         drawRoute(c)
+        for (ln in links) {
+            rp.style = Paint.Style.STROKE
+            rp.strokeCap = Paint.Cap.ROUND
+            rp.strokeWidth = 7f
+            rp.color = marginColor(ln.margin, fadeDb)
+            val x1 = sx(ln.lo1); val y1 = sy(ln.la1); val x2 = sx(ln.lo2); val y2 = sy(ln.la2)
+            c.drawLine(x1, y1, x2, y2, rp)
+            val txt = "%+.0f dB".format(ln.margin)
+            val w = label.measureText(txt)
+            val mx = (x1 + x2) / 2
+            val my = (y1 + y2) / 2
+            c.drawRoundRect(mx - w / 2 - 6, my - label.textSize, mx + w / 2 + 6, my + 6f, 8f, 8f, labelBg)
+            c.drawText(txt, mx, my, label)
+        }
         for (r in reps) {
             val x = sx(r.lon)
             val y = sy(r.lat)
@@ -289,15 +317,37 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
             val x = sx(m.lon)
             val y = sy(m.lat)
             if (x < -40 || y < -40 || x > width + 40 || y > height + 40) continue
+            val ty = types[m.typeId]
+            val g = glyph(ty?.symbol ?: "dot")
+            val rad = if (g.isEmpty()) 12f else 19f
             dot.color = Color.WHITE
-            c.drawCircle(x, y, 15f, dot)
-            dot.color = types[m.typeId]?.color ?: Color.GRAY
-            c.drawCircle(x, y, 12f, dot)
-            if (zoom >= 9 && m.name.isNotEmpty()) {
-                val w = label.measureText(m.name)
-                c.drawRoundRect(x - w / 2 - 6, y + 18, x + w / 2 + 6, y + 18 + label.textSize + 6, 8f, 8f, labelBg)
-                c.drawText(m.name, x, y + 18 + label.textSize, label)
+            c.drawCircle(x, y, rad + 3f, dot)
+            dot.color = ty?.color ?: Color.GRAY
+            c.drawCircle(x, y, rad, dot)
+            if (g.isNotEmpty()) c.drawText(g, x, y + emoji.textSize * 0.36f, emoji)
+            val nm = if (m.isRadio) m.name + " \uD83D\uDCFB" else m.name
+            if (zoom >= 9 && nm.isNotEmpty()) {
+                val w = label.measureText(nm)
+                val ly = y + rad + 6f
+                c.drawRoundRect(x - w / 2 - 6, ly, x + w / 2 + 6, ly + label.textSize + 6, 8f, 8f, labelBg)
+                c.drawText(nm, x, ly + label.textSize, label)
             }
+        }
+        blocker?.let {
+            val bx = sx(it[1])
+            val by = sy(it[0])
+            val ph = (System.currentTimeMillis() % 1400) / 1400f
+            dot.style = Paint.Style.STROKE
+            dot.strokeWidth = 5f
+            dot.color = Color.argb((255 * (1f - ph)).toInt(), 255, 40, 40)
+            c.drawCircle(bx, by, 16f + 34f * ph, dot)
+            dot.style = Paint.Style.FILL
+            dot.color = Color.WHITE
+            c.drawCircle(bx, by, 17f, dot)
+            dot.color = Color.rgb(230, 30, 30)
+            c.drawCircle(bx, by, 13f, dot)
+            c.drawText("!", bx, by + txt.textSize * 0.35f, txt)
+            postInvalidateOnAnimation()
         }
         marker(c, pa, "A", Color.rgb(40, 180, 70))
         marker(c, pb, "B", Color.rgb(210, 50, 50))
@@ -364,6 +414,12 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
 
         override fun onSingleTapUp(e: MotionEvent): Boolean {
             val reach = 40f
+            blocker?.let {
+                if (Math.hypot((sx(it[1]) - e.x).toDouble(), (sy(it[0]) - e.y).toDouble()) < 52) {
+                    onPickBlocker?.invoke()
+                    return true
+                }
+            }
             a?.let { if (Math.hypot((sx(it[1]) - e.x).toDouble(), (sy(it[0]) - e.y).toDouble()) < reach) { onPick?.invoke("A", null); return true } }
             b?.let { if (Math.hypot((sx(it[1]) - e.x).toDouble(), (sy(it[0]) - e.y).toDouble()) < reach) { onPick?.invoke("B", null); return true } }
             for (r in reps) {

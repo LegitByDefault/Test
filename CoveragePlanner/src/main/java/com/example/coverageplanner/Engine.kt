@@ -88,6 +88,34 @@ object Prop {
     fun baseLoss(dM: Double, fMhz: Double, h1: Double, h2: Double) =
         max(fspl(dM, fMhz), planeEarth(dM, h1, h2))
 
+    /** Distances from a station over which to judge how high it really stands above its surroundings. */
+    fun windows(total: Double): DoubleArray {
+        val a0 = min(3000.0, 0.2 * total)
+        val a1 = max(a0 + 1.0, min(15000.0, 0.8 * total))
+        return doubleArrayOf(a0, a1)
+    }
+
+    /** Mean ground height between a and b metres along a uniformly sampled profile. */
+    fun meanGround(g: DoubleArray, total: Double, a: Double, b: Double): Double {
+        val n = g.size - 1
+        var i0 = Math.round(a / total * n).toInt().coerceIn(0, n)
+        var i1 = Math.round(b / total * n).toInt().coerceIn(0, n)
+        if (i1 < i0) {
+            val t = i0
+            i0 = i1
+            i1 = t
+        }
+        var s = 0.0
+        for (i in i0..i1) s += g[i]
+        return s / (i1 - i0 + 1)
+    }
+
+    /**
+     * Height that counts for ground-reflection loss: how far the antenna stands above the surrounding ground,
+     * not just above the dirt under it. A ridge-top station looking over a valley is not a low antenna.
+     */
+    fun effHeight(hAgl: Double, hAbs: Double, surroundingMean: Double) = max(hAgl, hAbs - surroundingMean)
+
     /** Knife-edge diffraction loss, ITU-R P.526. */
     fun j(v: Double): Double =
         if (v > -0.78) 6.9 + 20 * log10(sqrt((v - 0.1).pow(2) + 1) + v - 0.1) else 0.0
@@ -135,7 +163,10 @@ object Prop {
         val hb = g[n] + link.b.heightM
         val lam = lambda(link.freqMhz)
         val diff = min(80.0, deygout(d, top, 0, n, ha, hb, lam, 0))
-        val base = baseLoss(dTot, link.freqMhz, link.a.heightM, link.b.heightM)
+        val w = windows(dTot)
+        val hEffA = effHeight(link.a.heightM, ha, meanGround(g, dTot, w[0], w[1]))
+        val hEffB = effHeight(link.b.heightM, hb, meanGround(g, dTot, dTot - w[1], dTot - w[0]))
+        val base = baseLoss(dTot, link.freqMhz, hEffA, hEffB)
         val pl = base + diff
         val common = link.a.gainDbi + link.b.gainDbi - link.feederDb - link.extraLossDb - pl
         val rxAB = dbm(link.a.powerW) + common
@@ -175,6 +206,7 @@ object Prop {
         val d = DoubleArray(n + 1) { it * stepM }
         val g = DoubleArray(n + 1)
         val top = DoubleArray(n + 1)
+        val ps = DoubleArray(n + 2)
         val kr = link.k * Geo.R
         val lam = lambda(link.freqMhz)
         val txDbm = dbm(link.a.powerW)
@@ -188,12 +220,21 @@ object Prop {
                 val p = Geo.dest(la0, lo0, az, d[i])
                 g[i] = max(0.0, elev(p[0], p[1]))
             }
+            for (i in 0..n) ps[i + 1] = ps[i] + g[i]
+            fun mean(i0: Int, i1: Int, maxI: Int): Double {
+                val a = i0.coerceIn(0, maxI)
+                val b = i1.coerceIn(a, maxI)
+                return (ps[b + 1] - ps[a]) / (b - a + 1)
+            }
             for (j in 2..n) {
                 val dj = d[j]
                 for (i in 0..j) top[i] = g[i] + d[i] * (dj - d[i]) / (2 * kr)
                 val hb = g[j] + link.b.heightM
                 val diff = min(80.0, deygout(d, top, 0, j, ha, hb, lam, 0))
-                val pl = baseLoss(dj, link.freqMhz, link.a.heightM, link.b.heightM) + diff
+                val w = windows(dj)
+                val hEffTx = effHeight(link.a.heightM, ha, mean(Math.round(w[0] / stepM).toInt(), Math.round(w[1] / stepM).toInt(), j))
+                val hEffRx = effHeight(link.b.heightM, hb, mean(Math.round((dj - w[1]) / stepM).toInt(), Math.round((dj - w[0]) / stepM).toInt(), j))
+                val pl = baseLoss(dj, link.freqMhz, hEffTx, hEffRx) + diff
                 val rx = if (twoWay) min(txDbm, txDbmB) + gains - pl else txDbm + gains - pl
                 out.add(Cov(az, dj, rx - link.sensDbm))
             }

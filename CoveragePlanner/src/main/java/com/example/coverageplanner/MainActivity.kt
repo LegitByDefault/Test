@@ -33,6 +33,7 @@ import android.widget.Toast
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 class MainActivity : Activity() {
@@ -61,8 +62,6 @@ class MainActivity : Activity() {
         Equip("Repeater 50 W, 30 m", 50.0, 30.0, 6.0)
     )
     internal val freqs = listOf(462.6 to "GMRS 462.6", 467.6 to "GMRS 467.6", 146.5 to "2 m 146.5", 151.9 to "MURS 151.9")
-    internal val radii = listOf(5, 10, 15, 25)
-    private val covModes = listOf("from A", "from B", "two-way from A", "two-way from B")
 
     internal var target = 'A'
     internal var busy = false
@@ -77,6 +76,9 @@ class MainActivity : Activity() {
     internal lateinit var profileHost: FrameLayout
     internal var ovHA: Double? = null
     internal var ovHB: Double? = null
+    internal val ovMark = HashMap<Long, Double>()
+    internal val ovRep = HashMap<Long, Double>()
+    internal var blockerInfo = ""
 
     internal fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -133,6 +135,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installCrashLogger()
         Net.start(this)
         store = Store(this)
         dem = Dem(this)
@@ -154,6 +157,7 @@ class MainActivity : Activity() {
         map.route = route
         map.reps = reps
         map.onPickRep = { showRepDialog(it) }
+        map.onPickBlocker = { showBlockerDialog() }
         map.base = Base.values()[store.base.coerceIn(0, 2)]
         pushMarks()
         profile = ProfileView(this)
@@ -197,8 +201,8 @@ class MainActivity : Activity() {
         btnEqA = btn { cycleEq(true) }
         btnEqB = btn { cycleEq(false) }
         btnFreq = btn { store.fIdx = (store.fIdx + 1) % freqs.size; refresh() }
-        btnRadius = btn { store.rIdx = (store.rIdx + 1) % radii.size; refresh() }
-        btnCovMode = btn { store.covMode = (store.covMode + 1) % covModes.size; refresh() }
+        btnRadius = btn { showRadius() }
+        btnCovMode = btn { showCoverageMode() }
         val btnAnalyze = btn { analyze() }
         btnAnalyze.text = "Analyze path A\u2194B"
         val btnCov = btn { coverage() }
@@ -281,6 +285,7 @@ class MainActivity : Activity() {
         root.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 2f))
         setContentView(root)
         refresh()
+        root.post { showLastCrash() }
     }
 
     private fun cycleEq(a: Boolean) {
@@ -296,8 +301,8 @@ class MainActivity : Activity() {
         btnEqA.text = "A: " + eq(store.eqA).name
         btnEqB.text = "B: " + eq(store.eqB).name
         btnFreq.text = "Freq: " + freqs[store.fIdx].second
-        btnRadius.text = "Radius: " + (if (store.units == 0) "${radii[store.rIdx]} km" else "%.0f mi".format(radii[store.rIdx] / 1.609344))
-        btnCovMode.text = "Coverage mode: " + covModes[store.covMode]
+        btnRadius.text = "Radius: " + radiusLabel()
+        btnCovMode.text = "Coverage: " + COV_MODES[store.covMode].replace(" (two colors)", "")
         btnBase.text = "Map: " + map.base.label
         updateBearings()
     }
@@ -327,6 +332,7 @@ class MainActivity : Activity() {
 
     internal fun pointsChanged() {
         profile.res = null
+        map.blocker = null
         map.invalidate()
         refresh()
     }
@@ -495,7 +501,8 @@ class MainActivity : Activity() {
 
     // ---------- reset ----------
     internal fun clearCoverage() {
-        map.setOverlay(null, 0.0, 0.0)
+        map.overlays = emptyList()
+        map.links = emptyList()
     }
 
     internal fun clearPoints() {
@@ -538,6 +545,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     profile.res = res
                     showProfileView()
+                    setBlocker(a, b, res, z)
                     status.text = txt
                 }
             } catch (t: Throwable) {
@@ -560,119 +568,14 @@ class MainActivity : Activity() {
         } else {
             sb.append("Line of sight is clear.\n")
         }
+        val worst = min(r.marginAB, r.marginBA)
+        if (worst < 0 && r.worstObstructionM <= 0) {
+            sb.append("The path is clear, but these radios fall %.0f dB short over this distance. More power, a better or higher antenna, or a relay would close it.\n".format(-worst))
+        } else if (worst < 0) {
+            sb.append("Blocked by terrain and short on signal. Try raising an antenna (Tools > height what-if) or Tools > Relay spot finder.\n")
+        }
         sb.append("Path loss %.0f dB (distance %.0f, terrain %.0f). ".format(r.baseLoss + r.diffLoss, r.baseLoss, r.diffLoss))
         sb.append("Assumes %.0f dB for trees/body, receiver %.0f dBm, %.0f dB wanted for reliable.".format(l.extraLossDb, l.sensDbm, l.fadeDb))
-        return sb.toString()
-    }
-
-    // ---------- coverage ----------
-    internal fun coverage() {
-        val mode = store.covMode
-        val fromA = mode == 0 || mode == 2
-        val origin = if (fromA) map.a else map.b
-        if (origin == null) {
-            status.text = "Tap the map to set ${if (fromA) "A" else "B"} first."
-            return
-        }
-        if (busy) return
-        busy = true
-        val base = link()
-        // the transmitting radio sits at the origin, the other one is the receiver
-        val link = if (fromA) base else Link(base.freqMhz, base.b, base.a, base.extraLossDb, base.feederDb, base.sensDbm, base.fadeDb, base.k)
-        val twoWay = mode >= 2
-        val radius = radii[store.rIdx] * 1000.0
-        Thread {
-            try {
-                val z = 11
-                val latSpan = radius / 111320.0
-                val lonSpan = radius / (111320.0 * cos(Math.toRadians(origin[0])))
-                val t0 = dem.tileOf(origin[0] + latSpan, origin[1] - lonSpan, z)
-                val t1 = dem.tileOf(origin[0] - latSpan, origin[1] + lonSpan, z)
-                val set = HashSet<Triple<Int, Int, Int>>()
-                for (x in t0.first..t1.first) for (y in t0.second..t1.second) set.add(Triple(z, x, y))
-                val failed = dem.prefetch(set) { d, t -> say("Terrain tiles $d/$t") }
-                val elev = { la: Double, lo: Double ->
-                    val e = dem.elev(la, lo, z)
-                    if (e.isNaN()) 0.0 else e
-                }
-                val rays = 180
-                val step = max(60.0, radius / 300)
-                val cov = Prop.coverage(link, origin[0], origin[1], radius, rays, step, elev, { r ->
-                    if (r % 10 == 0) say("Computing coverage ${r * 100 / rays}%")
-                }, twoWay)
-                val txt = covSummary(cov, link, radius, rays, failed, twoWay, fromA)
-                val bmp = overlay(cov, origin[0], radius, step, rays, link.fadeDb)
-                val ox = worldX(origin[1], MapView.OZ.toDouble()) - bmp.width / 2.0
-                val oy = worldY(origin[0], MapView.OZ.toDouble()) - bmp.height / 2.0
-                runOnUiThread {
-                    map.setOverlay(bmp, ox, oy)
-                    status.text = txt
-                }
-            } catch (t: Throwable) {
-                say("Coverage failed: " + t.message)
-            } finally {
-                busy = false
-            }
-        }.start()
-    }
-
-    private fun overlay(cov: List<Cov>, lat0: Double, radius: Double, step: Double, rays: Int, fade: Double): Bitmap {
-        val mpp = 156543.03392 * cos(Math.toRadians(lat0)) / (1 shl MapView.OZ)
-        val size = (2 * radius / mpp + 4).toInt()
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(bmp)
-        val green = Paint().apply { color = Color.rgb(50, 210, 80) }
-        val yellow = Paint().apply { color = Color.rgb(245, 215, 40) }
-        val path = Path()
-        val c0 = size / 2f
-        val half = Math.PI / rays * 1.05
-        for (c in cov) {
-            if (c.margin < 0) continue
-            val az = Math.toRadians(c.az)
-            val r0 = ((c.r - step / 2) / mpp).toFloat()
-            val r1 = ((c.r + step / 2) / mpp).toFloat()
-            path.reset()
-            path.moveTo(c0 + r0 * sin(az - half).toFloat(), c0 - r0 * cos(az - half).toFloat())
-            path.lineTo(c0 + r1 * sin(az - half).toFloat(), c0 - r1 * cos(az - half).toFloat())
-            path.lineTo(c0 + r1 * sin(az + half).toFloat(), c0 - r1 * cos(az + half).toFloat())
-            path.lineTo(c0 + r0 * sin(az + half).toFloat(), c0 - r0 * cos(az + half).toFloat())
-            path.close()
-            cv.drawPath(path, if (c.margin >= fade) green else yellow)
-        }
-        return bmp
-    }
-
-    private fun covSummary(cov: List<Cov>, l: Link, radius: Double, rays: Int, failed: Int, twoWay: Boolean, fromA: Boolean): String {
-        val solid = DoubleArray(rays) { radius }
-        val usable = DoubleArray(rays) { radius }
-        val doneS = BooleanArray(rays)
-        val doneU = BooleanArray(rays)
-        var wAll = 0.0
-        var wSolid = 0.0
-        var wUse = 0.0
-        for (c in cov) {
-            val i = Math.round(c.az * rays / 360.0).toInt() % rays
-            if (!doneS[i] && c.margin < l.fadeDb) {
-                solid[i] = c.r
-                doneS[i] = true
-            }
-            if (!doneU[i] && c.margin < 0) {
-                usable[i] = c.r
-                doneU[i] = true
-            }
-            wAll += c.r
-            if (c.margin >= l.fadeDb) wSolid += c.r
-            if (c.margin >= 0) wUse += c.r
-        }
-        solid.sort()
-        usable.sort()
-        val sb = StringBuilder()
-        sb.append("Coverage ${if (twoWay) "two-way " else ""}from ${if (fromA) "A" else "B"}: ${l.a.name} on ${freqs[store.fIdx].second}, other end ${l.b.name}.\n")
-        sb.append("Reliable (green) out to about ${fd(solid[rays / 2])} in the median direction (best ${fd(solid[rays - 1])}, worst ${fd(solid[0])}).\n")
-        sb.append("Usable (yellow) out to about ${fd(usable[rays / 2])} median (best ${fd(usable[rays - 1])}, worst ${fd(usable[0])}).\n")
-        sb.append("%.0f%% of the circle is reliable, %.0f%% usable.\n".format(100 * wSolid / wAll, 100 * wUse / wAll))
-        sb.append("Terrain only. Trees and buildings are a flat %.0f dB allowance; switch the map to Satellite to judge them yourself.".format(l.extraLossDb))
-        if (failed > 0) sb.append("\nWarning: $failed terrain tiles are missing (counted as sea level).")
         return sb.toString()
     }
 }
