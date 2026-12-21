@@ -1,0 +1,204 @@
+package com.example.coverageplanner
+
+import android.app.AlertDialog
+import android.graphics.Color
+import android.text.Editable
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import android.graphics.Typeface
+import android.widget.LinearLayout
+import android.widget.TextView
+
+private const val QUICK = """QUICK START
+
+1. Tap the \u25ce button on the map to center on you. The Map: button (top left) switches between Terrain (works anywhere), Satellite and Topo (US only).
+2. Tap the map to drop A, then tap again for B. The Tap sets: button chooses what a tap does: A, B, a marker, or a route point.
+3. Tap Analyze path A\u2194B. You get a side view of the ground between them and a verdict: likely works, marginal, or unlikely.
+4. Tap Run coverage to paint where a radio can be heard. Green is reliable, yellow is usable.
+5. Open Tools for more: Relay POS LX, route check, team link matrix, height what-if, trip info, GPX, team sharing, and position sharing over the radio.
+6. Settings holds units, receiver sensitivity, the tree and building allowance, your own radios, marker types, and offline maps.
+
+Colors everywhere mean the same thing: green = reliable, yellow = usable, red = no contact."""
+
+private const val FEATURES = """FEATURES
+
+MAPS
+\u2022 Shaded-relief terrain worldwide, plus satellite and topo maps for the US.
+\u2022 Pinch to zoom, + and - buttons, a center-on-me button, and a compass strip you can hide.
+\u2022 Offline maps: download an area once and everything works with no signal.
+
+LINKS AND COVERAGE
+\u2022 Path analysis between two radios with a terrain profile, Fresnel zone, and the blocking ridge marked on the map.
+\u2022 Coverage maps from A, from B, two-way, or both. Free radius, with an Auto size based on the radio's horizon.
+\u2022 Your radio's power, antenna height and gain are all adjustable. Presets include handheld, pack whip, manpacks, mobile, base and repeater, and you can add your own.
+\u2022 GMRS, MURS and 2 m amateur frequencies.
+
+PLANNING TOOLS
+\u2022 Relay POS LX: finds spots where a third radio could hear both ends, and shows the paths and coverage for each.
+\u2022 Route comms check: draw a hike and see where along it you keep contact with a base, plus distance, climb and walking time.
+\u2022 Team link matrix: who can reach whom among all your radios, with link lines on the map and optional coverage for each.
+\u2022 Antenna height what-if: slide any radio's antenna up or down and watch the links change live.
+\u2022 Trip info: sunrise, sunset, first and last light, and when to start to finish in daylight.
+
+MARKERS AND DATA
+\u2022 Markers with colors and symbols (danger, water, camp, extraction and more). A marker can be a radio.
+\u2022 Paste coordinates from a text message: decimal, degrees and minutes, DMS, UTM, MGRS, and map links all work. Copy A or B back out the same way.
+\u2022 Repeater library with CSV import, and GPX import and export for markers, repeaters and routes.
+
+TEAM POSITIONS
+\u2022 Over the internet: a private, encrypted channel shared by a team code.
+\u2022 Over the radio: a short burst of tones through your radio that teammates' phones decode, for places with no signal.
+
+TOOLS FOR LEARNING
+\u2022 A searchable glossary, a channel chart, and plain-language rules summaries, all in Help."""
+
+private const val HOWTO = """HOW-TO GUIDES
+
+CAN TWO RADIOS TALK?
+1. Tap the map for A, then for B (or use GPS \u2192 A for your own spot).
+2. Tap the A: and B: buttons to pick each radio (power, antenna height, gain).
+3. Pick the service with Freq:.
+4. Tap Analyze path. Read the verdict and margins. If a ridge blocks the path, a pulsing red ! appears on the map; tap it for options.
+
+WHERE CAN THIS RADIO BE HEARD?
+1. Set A (or B). Tap the Coverage: button and choose from A, from B, two-way, or both.
+2. Tap Radius: to choose Auto or a number.
+3. Tap Run coverage. Green is reliable, yellow is usable. Switch the map to Satellite to judge trees and buildings the model can't see.
+
+HOW DO I FIX A BLOCKED LINK?
+1. Analyze the path, then tap Tools \u2192 Relay POS LX.
+2. Tap one of the five spots. The app drops a marker, draws both hops, shows the weaker hop's profile, and paints that spot's coverage.
+3. Or try Tools \u2192 Antenna height what-if to see whether a mast or higher perch is enough.
+
+PLAN THE COMMS FOR A HIKE
+1. Set A where your base is (a vehicle, a camp, a repeater).
+2. Set Tap sets to route and tap along your path, or import a GPX.
+3. Tools \u2192 Route comms check. The route turns green, yellow and red, and the strip shows where contact is lost.
+4. Tools \u2192 Trip info for distance, climb, walking time and daylight.
+
+WORK WITH NO SIGNAL
+1. In a place with signal, tap Offline maps.
+2. Choose what's on screen, or a circle around A. Pick whether to include Satellite and Topo, and the detail level.
+3. Tap Download. Terrain, profile and coverage then all work offline. GPS and the compass never need signal.
+
+MARKERS AND RADIOS ON THE MAP
+1. Set Tap sets to marker and tap the map. Name it and pick its type.
+2. Tick "This marker is a radio" and choose its radio to include it in the team link matrix and what-if.
+3. Types, colors and symbols are in Settings \u2192 Marker types.
+
+KEEP YOUR TEAM IN SIGHT
+\u2022 With signal: Tools \u2192 Team sharing. Create a code, send it to your team, everyone taps Start sharing.
+\u2022 Without signal: Tools \u2192 Position sharing over the radio. Read Radio rules first.
+
+PASTE A LOCATION SOMEONE TEXTED YOU
+Copy their message, then tap Paste coords \u2192 B. If the app can't read it, it asks you to paste or type it.
+
+MAKE THE ESTIMATES MATCH YOUR EXPERIENCE
+Settings has three dials: receiver sensitivity (lower hears weaker signals), the tree and building allowance (more in forest or town), and the margin counted as reliable. Test a real link, then nudge them until the app agrees."""
+
+private const val CHANNELS = """CHANNEL REFERENCE (US)
+
+FRS / GMRS, 462 and 467 MHz
+Channels 1-7: 462.5625, 462.5875, 462.6125, 462.6375, 462.6625, 462.6875, 462.7125 MHz
+  FRS 2 W, narrow (12.5 kHz). GMRS up to 5 W, up to 20 kHz wide.
+Channels 8-14: 467.5625, 467.5875, 467.6125, 467.6375, 467.6625, 467.6875, 467.7125 MHz
+  0.5 W, narrow only. No data allowed on these under the GMRS data rules.
+Channels 15-22: 462.5500, 462.5750, 462.6000, 462.6250, 462.6500, 462.6750, 462.7000, 462.7250 MHz
+  FRS 2 W narrow. GMRS up to 50 W, up to 20 kHz wide.
+Repeater inputs (GMRS only): 467.5500 to 467.7250 MHz, 5 MHz above each channel 15-22 output.
+Calling: channel 20 (462.675 MHz, 141.3 Hz tone) is the unofficial GMRS calling channel. Channel 1 is a common informal calling channel.
+
+MURS (no license, 2 W)
+151.820, 151.880, 151.940 MHz (narrow, 11.25 kHz) and 154.570, 154.600 MHz (up to 20 kHz).
+
+2 m amateur (license required)
+144-148 MHz. 146.520 is the national simplex calling frequency. APRS runs on 144.390.
+
+WIDE AND NARROW
+Wide: about 5 kHz deviation, 20 kHz bandwidth. Narrow: about 2.5 kHz deviation, 12.5 kHz bandwidth. Match your radio's setting to the channel and to whoever you're talking to. Unmatched radios still connect, but one sounds quiet or distorted.
+
+Power and bandwidth limits are summarized from the FCC rules and public channel charts. Check current rules before relying on them."""
+
+private const val MODEL = """HOW THE ESTIMATES WORK
+
+The app uses free terrain data at roughly 20 to 40 meters of detail (coarser for big circles) and a standard radio path model:
+\u2022 Free-space loss, or ground-reflection loss for low antennas, whichever is larger. How high an antenna really stands above its surroundings counts, not just its height above its own ground.
+\u2022 Knife-edge diffraction over ridges that rise above the line of sight (up to three ridges).
+\u2022 The earth's curve with the standard 4/3 earth radius.
+\u2022 A flat allowance for trees, buildings and your body (Settings, 6 dB to start).
+\u2022 Your radio's power, antenna gain, cable loss, and the receiver's sensitivity.
+
+Green means at least the reliable margin above the receiver's limit (10 dB to start). Yellow means above the limit but without much cushion.
+
+WHAT IT CAN'T SEE
+Trees and buildings beyond the flat allowance, weather, interference, a poor antenna or connector, a radio set to the wrong width, and your radio's real sensitivity. Treat it as a planning aid and test the important links on the air."""
+
+private fun MainActivity.page(title: String, text: String) {
+    val c = vbox()
+    c.addView(label(text.replace("\\u2194", "\u2194").replace("\\u2192", "\u2192").replace("\\u2022", "\u2022").replace("\\u25ce", "\u25ce"), 13f))
+    dialog(title, c, "Close")
+}
+
+internal fun MainActivity.showHelp() {
+    val items = arrayOf(
+        "Quick start", "Features overview", "How-to guides", "Glossary of radio terms (searchable)",
+        "Channel reference (FRS, GMRS, MURS)", "Radio rules for position sharing", "How the estimates work"
+    )
+    AlertDialog.Builder(this).setTitle("Help").setItems(items) { _, i ->
+        when (i) {
+            0 -> page("Quick start", QUICK)
+            1 -> page("Features", FEATURES)
+            2 -> page("How-to guides", HOWTO)
+            3 -> showGlossary()
+            4 -> page("Channel reference", CHANNELS)
+            5 -> showRules()
+            else -> page("How the estimates work", MODEL)
+        }
+    }.setNegativeButton("Close", null).show()
+}
+
+internal fun MainActivity.showGlossary() {
+    val c = vbox()
+    var level = 0
+    val search = input("Search terms, e.g. repeater, dB, CQ", "", 0)
+    val bLevel = button("") {}
+    val list = LinearLayout(this)
+    list.orientation = LinearLayout.VERTICAL
+    val rows = ArrayList<Triple<TextView, String, String>>()
+    for ((term, lv, def) in GLOSSARY.sortedBy { it.first.lowercase() }) {
+        val t = TextView(this)
+        val sp = SpannableString("$term  ($lv)\n$def")
+        sp.setSpan(StyleSpan(Typeface.BOLD), 0, term.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sp.setSpan(ForegroundColorSpan(Color.LTGRAY), term.length, term.length + lv.length + 4, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        t.text = sp
+        t.textSize = 13f
+        t.setPadding(0, px(8), 0, px(2))
+        list.addView(t)
+        rows.add(Triple(t, lv, (term + " " + def).lowercase()))
+    }
+    fun apply() {
+        val q = search.text.toString().trim().lowercase()
+        bLevel.text = "Show: " + listOf("All terms", "Basic only", "Advanced only")[level] + "  (tap to change)"
+        var n = 0
+        for ((t, lv, hay) in rows) {
+            val ok = (level == 0 || (level == 1 && lv == "Basic") || (level == 2 && lv == "Advanced")) && (q.isEmpty() || hay.contains(q))
+            t.visibility = if (ok) android.view.View.VISIBLE else android.view.View.GONE
+            if (ok) n++
+        }
+        bLevel.append("\n$n shown")
+    }
+    bLevel.setOnClickListener { level = (level + 1) % 3; apply() }
+    search.addTextChangedListener(object : TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        override fun afterTextChanged(s: Editable?) { apply() }
+    })
+    apply()
+    c.addView(search)
+    c.addView(bLevel)
+    c.addView(list)
+    dialog("Glossary of radio terms", c, "Close")
+}

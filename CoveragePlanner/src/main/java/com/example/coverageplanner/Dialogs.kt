@@ -70,60 +70,6 @@ internal fun Activity.confirm(msg: String, yes: String, onYes: () -> Unit) {
 
 private fun num(e: EditText, d: Double) = e.text.toString().trim().toDoubleOrNull() ?: d
 
-// ---------- Help ----------
-internal fun MainActivity.showHelp() {
-    val t = label(
-        """QUICK START
-1. Tap the map to drop A, then tap again for B. "Tap sets" switches between A, B and markers.
-2. Analyze path A\u2194B draws the side view of the terrain between them and says whether a radio link is likely.
-3. Run coverage paints where a radio at one end can be heard: green = reliable, yellow = usable.
-
-POINTS
-\u2022 GPS \u2192 A puts A on your location. The \u25ce button on the map just centers the map on you.
-\u2022 Paste coords \u2192 B reads your clipboard. It understands decimal degrees, degrees+minutes, DMS, N/S/E/W letters, UTM, MGRS, and map links (Google, Apple, OSM, geo:). If a longitude has no W or minus sign and the place would be far from here, it assumes West.
-\u2022 Copy A / Copy B copies coordinates plus a map link, ready to paste into a text message. Tap A or B on the map for more options.
-
-COVERAGE
-\u2022 Tap the Coverage button to choose: from A, from B, two-way (the weaker direction, which is what a real conversation needs), or both A and B drawn in two color sets.
-\u2022 Tap the Radius button to pick a size. Auto sizes the circle to the radio's own horizon (up to 150 km); pick a number, or Custom for anything up to about 400. Big circles use coarser terrain.
-\u2022 Green = reliable, yellow = usable. Both-A-and-B: A is green/yellow, B is cyan/purple.
-\u2022 A long clear link, like ridge to ridge, can reach much farther than flat ground does. The model accounts for how high each antenna really stands above its surroundings.
-
-BLOCKING TERRAIN
-When the path is blocked, a pulsing red ! marks the ridge on the map. Tap it to save it as a marker, copy its coordinates, or find relay spots.
-
-RELAY POS LX
-Tools > Relay POS LX searches around A and B for places where a third radio could hear both. Tap a result and the app drops a marker, draws both hops, shows the weaker hop's path analysis, and paints that spot's coverage, so you can check it's worth the hike before you go.
-
-TEAM POSITIONS
-\u2022 Tools > Team sharing: over the internet. Make a team code, give it to your team, and everyone appears on each other's maps. Encrypted; only people with the code can see you.
-\u2022 Tools > Position sharing over the radio: no signal needed. Your phone sends a short burst of tones through your radio; teammates' phones decode it from their radio's speaker. Read Radio rules first: GMRS bursts must be 1 second or shorter and 30 seconds apart, on 462 MHz channels.
-
-RADIOS ON THE MAP
-Tap any marker and tick "This marker is a radio", then pick its radio. A, B and radio markers all join the team link matrix (with link lines and optional coverage for each) and the antenna height what-if.
-
-MAP
-\u2022 Terrain: shaded relief, works anywhere. Satellite and Topo (US only) show trees, buildings, trails. Use them to judge what the model can't see.
-\u2022 Offline maps downloads an area so everything works with no signal. GPS and compass never need signal.
-
-MARKERS
-Tap sets: marker, then tap the map to drop one. Each marker has a type with its own color and symbol (Settings > Marker types): danger, water, camp, extraction, radio, repeater and more. Tap a marker to edit, copy its coordinates, or make it A or B.
-
-COMPASS
-The strip above the map. Tap the N button to hide or show it. Hold the phone flat or upright; if it says to wave in a figure 8, do that to calibrate. Settings switches between true and magnetic north (Alaska's declination is large, so it matters).
-
-HOW THE ESTIMATE WORKS
-Free-space and ground-reflection loss, plus knife-edge diffraction over ridges (earth radius 4/3), using free terrain data at roughly 20-40 m resolution. Trees, buildings and body loss are a flat allowance (Settings). It's a planning aid, not a guarantee: test important links on the air.
-
-PRIVACY
-Everything stays on your phone. Map and terrain tiles come from AWS terrain data and the USGS National Map."""
-            .replace("\\u2194", "\u2194").replace("\\u2192", "\u2192").replace("\\u2022", "\u2022").replace("\\u25ce", "\u25ce")
-    )
-    val c = vbox()
-    c.addView(t)
-    dialog("Help", c, "Close")
-}
-
 // ---------- Settings ----------
 internal fun MainActivity.showSettings() {
     val c = vbox()
