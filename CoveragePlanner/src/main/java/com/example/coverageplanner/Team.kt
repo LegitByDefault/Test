@@ -3,6 +3,7 @@ package com.example.coverageplanner
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.graphics.Color
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -343,6 +344,148 @@ internal fun MainActivity.showBlockerDialog() {
         Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
     })
     c.addView(button("Center the map here") { d.dismiss(); map.centerOn(bl[0], bl[1], max(map.zoom, 12.0)) })
-    c.addView(button("Find relay spots for this path") { d.dismiss(); relayFinder() })
+    c.addView(button("Relay POS LX for this path") { d.dismiss(); relayFinder() })
     d = dialog("Blocking terrain", c, "Close")
+}
+
+// ---------- Relay POS LX: show the chosen spot's paths and coverage ----------
+internal fun MainActivity.relayDetail(a: DoubleArray, b: DoubleArray, lat: Double, lon: Double, m1: Double, m2: Double, n: Int, base: Link) {
+    map.fadeDb = base.fadeDb
+    map.links = listOf(LinkLine(a[0], a[1], lat, lon, m1), LinkLine(lat, lon, b[0], b[1], m2))
+    map.centerOn(lat, lon, max(map.zoom, 11.0))
+    status.text = "Relay #$n: A\u2194relay %.0f dB, relay\u2194B %.0f dB. Checking the weaker hop and drawing the relay's coverage...".format(m1, m2)
+    val weakFirst = m1 <= m2
+    val hop = if (weakFirst) Link(base.freqMhz, base.a, base.b, base.extraLossDb, base.feederDb, base.sensDbm, base.fadeDb, base.k)
+    else Link(base.freqMhz, base.b, base.b, base.extraLossDb, base.feederDb, base.sensDbm, base.fadeDb, base.k)
+    val p1 = if (weakFirst) a else doubleArrayOf(lat, lon)
+    val p2 = if (weakFirst) doubleArrayOf(lat, lon) else b
+    Thread {
+        try {
+            val z = pathZ(Geo.dist(p1[0], p1[1], p2[0], p2[1]))
+            val res = Prop.analyze(hop, p1[0], p1[1], p2[0], p2[1], elevFn(z))
+            runOnUiThread {
+                profile.res = res
+                showProfileView()
+                setBlocker(p1, p2, res, z)
+                status.text = "Relay #$n: A\u2194relay %.0f dB, relay\u2194B %.0f dB. Profile shows the weaker hop (${if (weakFirst) "A to relay" else "relay to B"}).\n".format(m1, m2) + summary(res, hop)
+                runCoverage(listOf(CovJob("Relay #$n", lat, lon, base.b, base.b, true, Color.rgb(0, 188, 212), Color.rgb(171, 71, 188))), base)
+            }
+        } catch (t: Throwable) {
+            say("Relay detail failed: " + t.message)
+        }
+    }.start()
+}
+
+// ---------- team sharing (internet) ----------
+internal fun MainActivity.showTeamShare() {
+    val c = vbox()
+    lateinit var d: AlertDialog
+    val intervals = intArrayOf(15, 30, 60, 120, 300)
+    c.addView(label("Share your position with your team over the internet. Only phones with the same team code can see each other. Positions are encrypted on your phone, so the relay service carries scrambled data only. This needs cell data or Wi-Fi; there's a radio version of this too, see Radio rules."))
+    val name = input("Your name on the map", store.teamName, 0)
+    val code = input("Team code", store.teamCode, 0)
+    c.addView(label("Your name"))
+    c.addView(name)
+    c.addView(label("Team code. Everyone on the team enters the same one. Make one here and send it to them privately."))
+    c.addView(code)
+    c.addView(button("Create a new random team code") { code.setText(TeamCrypto.newCode()) })
+    c.addView(button("Copy code") {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("team code", code.text.toString()))
+        Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
+    })
+    c.addView(button("Share code (text message, etc.)") {
+        val i = Intent(Intent.ACTION_SEND)
+        i.type = "text/plain"
+        i.putExtra(Intent.EXTRA_TEXT, "Coverage Planner team code: ${code.text}")
+        startActivity(Intent.createChooser(i, "Share team code"))
+    })
+    val bInt = button("") {}
+    fun updI() { bInt.text = "Send my position every ${intervals.firstOrNull { it == store.teamSec } ?: 60} s  (tap to change)" }
+    bInt.setOnClickListener {
+        val i = intervals.indexOf(store.teamSec)
+        store.teamSec = intervals[(i + 1) % intervals.size]
+        updI()
+    }
+    updI()
+    c.addView(bInt)
+    val st = label(if (TeamNet.running) "Status: ${TeamNet.status}" else "Status: not sharing", 13f)
+    c.addView(st)
+    c.addView(button(if (store.teamOn) "Stop sharing" else "Start sharing") {
+        if (store.teamOn) {
+            store.teamOn = false
+            stopService(Intent(this, TeamService::class.java))
+            TeamNet.stop()
+            pushMembers()
+            d.dismiss()
+            status.text = "Team sharing stopped. Your position is removed from the team's view."
+        } else {
+            val cd = code.text.toString().trim()
+            if (!TeamCrypto.validCode(cd)) {
+                Toast.makeText(this, "Enter or create a team code first", Toast.LENGTH_LONG).show()
+            } else if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                locate { }
+                Toast.makeText(this, "Allow location, then tap Start sharing again", Toast.LENGTH_LONG).show()
+            } else {
+                store.teamName = name.text.toString().trim().ifEmpty { "Anon" }
+                store.teamCode = cd
+                store.teamOn = true
+                if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 5)
+                }
+                startForegroundService(Intent(this, TeamService::class.java))
+                d.dismiss()
+                status.text = "Team sharing started. Teammates appear on the map as they check in."
+            }
+        }
+    })
+    c.addView(label("Teammates right now", 14f))
+    val ms = TeamNet.members.values.sortedBy { it.name.lowercase() }
+    if (ms.isEmpty()) c.addView(label("Nobody yet.")) else for (m in ms) {
+        c.addView(button("${m.name}  \u2022  ${ageText(System.currentTimeMillis() - m.tMs)}  \u2022  ${fd(Geo.dist(map.cLat, map.cLon, m.lat, m.lon))} from the map center") {
+            d.dismiss()
+            showMemberDialog(m)
+        })
+    }
+    c.addView(label("Privacy: no accounts. The code makes a private channel name and the encryption key; nobody without it can read or add positions. The free public relay service can see that encrypted data is passing and from which IP addresses, not what it says. Change the code any time to cut someone off. Stopping removes your last position."))
+    d = dialog("Team sharing", c, "Close")
+}
+
+internal fun MainActivity.showMemberDialog(m: Member) {
+    val c = vbox()
+    lateinit var d: AlertDialog
+    c.addView(label("${m.name}\n${ageText(System.currentTimeMillis() - m.tMs)}, accuracy about ${fh(m.acc.toDouble())}\n${Coords.format(m.lat, m.lon, store.coordFmt)}"))
+    c.addView(button("Set as A") { d.dismiss(); setPoint('A', m.lat, m.lon, false) })
+    c.addView(button("Set as B") { d.dismiss(); setPoint('B', m.lat, m.lon, false) })
+    c.addView(button("Center the map here") { d.dismiss(); map.centerOn(m.lat, m.lon, max(map.zoom, 12.0)) })
+    c.addView(button("Save as a marker") {
+        d.dismiss()
+        marks.add(Mark(System.currentTimeMillis(), m.name, store.lastType.takeIf { id -> types.any { it.id == id } } ?: types[0].id, m.lat, m.lon, "Last seen " + ageText(System.currentTimeMillis() - m.tMs)))
+        store.saveMarks(marks)
+        pushMarks()
+    })
+    d = dialog("Teammate", c, "Close")
+}
+
+// ---------- radio rules ----------
+internal fun MainActivity.showRules() {
+    val c = vbox()
+    c.addView(label("""SHARING POSITIONS OVER THE AIR: WHAT THE RULES SAY
+A summary of FCC rules as I found them, not legal advice. Rules change, so check fcc.gov before you rely on this.
+
+GMRS (needs your GMRS license)
+\u2022 Handheld units may send location data, a request for location, or a brief text message to another GMRS or FRS unit.
+\u2022 Since 2021, automatic or periodic location transmissions are allowed on all GMRS channels.
+\u2022 Each data burst must be 1 second or shorter, and no more than one every 30 seconds.
+\u2022 The data rules rule out the 467 MHz main channels. Use the 462 MHz channels.
+\u2022 Plain language only: no encryption, no codes.
+\u2022 These limits are written for certified handhelds with data built in and a non-removable antenna. Feeding phone audio into an ordinary radio is not quite the same thing, and I haven't found the FCC saying how that's treated. Treat it as experimental and stay inside every limit above.
+
+MURS (no license, 151/154 MHz)
+\u2022 The rules explicitly allow voice, data or image signals, and telemetry. Power limit is 2 W. This is the cleanest fit for data beacons.
+
+2 m amateur (needs an amateur license, not a GMRS one)
+\u2022 Data is allowed, but you must identify with your call sign, and messages can't be encoded to hide their meaning. Keep beacons off 146.52, the national calling frequency.
+
+Internet team sharing has no radio rules involved. Position data over the radio in this app is never encrypted."""))
+    dialog("Radio rules for position sharing", c, "Close")
 }

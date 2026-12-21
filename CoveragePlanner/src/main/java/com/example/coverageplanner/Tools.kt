@@ -54,13 +54,16 @@ internal fun MainActivity.showTools() {
         "Route comms check (A = base, plus a drawn route)",
         "Route: undo last point",
         "Route: clear",
-        "Relay spot finder (when A and B can't hear each other)",
+        "Relay POS LX (relay position locator for A and B)",
         "Team link matrix (who can reach whom)",
         "Antenna height what-if",
         "Trip info: daylight and route numbers",
         "Export GPX (markers, repeaters, route)",
         "Share GPX",
-        "Import GPX"
+        "Import GPX",
+        "Team sharing (live positions over the internet)",
+        "Position sharing over the radio (GMRS / MURS / ham)",
+        "Radio rules for sharing positions over the air"
     )
     AlertDialog.Builder(this).setTitle("Tools").setItems(items) { _, i ->
         when (i) {
@@ -81,7 +84,10 @@ internal fun MainActivity.showTools() {
             6 -> tripInfo()
             7 -> exportGpx(false)
             8 -> exportGpx(true)
-            else -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 41)
+            9 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 41)
+            10 -> showTeamShare()
+            11 -> showBeacon()
+            else -> showRules()
         }
     }.show()
 }
@@ -215,12 +221,12 @@ internal fun MainActivity.relayFinder() {
             }
             val tiles = boxTiles(latMin - 0.01, latMax + 0.01, lonMin - 0.02, lonMax + 0.02, 11)
             if (tiles == null) {
-                say("A and B are too far apart for the relay finder. Try a shorter hop.")
+                say("A and B are too far apart for Relay POS LX. Try a shorter hop.")
                 return@Thread
             }
             dem.prefetch(tiles) { d, t -> say("Terrain tiles $d/$t") }
             val elev = elevFn(11)
-            say("Searching for relay spots...")
+            say("Relay POS LX: searching...")
             val relay = base.b
             val l1 = Link(base.freqMhz, base.a, relay, base.extraLossDb, base.feederDb, base.sensDbm, base.fadeDb, base.k)
             val l2 = Link(base.freqMhz, relay, base.b, base.extraLossDb, base.feederDb, base.sensDbm, base.fadeDb, base.k)
@@ -251,22 +257,21 @@ internal fun MainActivity.relayFinder() {
                             types.add(t)
                             store.saveTypes(types)
                         }
-                        marks.add(Mark(System.currentTimeMillis(), "Relay #${i + 1}", t.id, c.lat, c.lon, "A\u2194relay %.0f dB, relay\u2194B %.0f dB".format(c.m1, c.m2)))
+                        marks.add(Mark(System.currentTimeMillis(), "Relay #${i + 1}", t.id, c.lat, c.lon, "A\u2194relay %.0f dB, relay\u2194B %.0f dB".format(c.m1, c.m2), relay.name, true))
                         store.saveMarks(marks)
                         pushMarks()
-                        map.centerOn(c.lat, c.lon, max(map.zoom, 12.0))
-                        status.text = "Dropped marker Relay #${i + 1}. Tap it to set it as A or B and re-check the hops."
+                        relayDetail(a, b, c.lat, c.lon, c.m1, c.m2, i + 1, base)
                     }
                     btn.setTextColor(marginColor(c.score, base.fadeDb))
                     box.addView(btn)
                 }
                 if (picks.isEmpty()) box.addView(label("No candidate spots found."))
                 box.addView(label("Tap a spot to drop a marker there. Green = both hops reliable, yellow = usable, red = still not enough."))
-                d = dialog("Relay spots", box, "Close")
+                d = dialog("Relay POS LX", box, "Close")
                 status.text = "Relay search done."
             }
         } catch (t: Throwable) {
-            say("Relay search failed: " + t.message)
+            say("Relay POS LX failed: " + t.message)
         } finally {
             busy = false
         }

@@ -80,6 +80,39 @@ class Store(ctx: Context) {
     var radiusKm: Double
         get() = gd("radiusKm", 0.0)
         set(v) = pd("radiusKm", v)
+    var teamName: String
+        get() = sp.getString("teamName", "") ?: ""
+        set(v) = sp.edit().putString("teamName", v).apply()
+    var teamCode: String
+        get() = sp.getString("teamCode", "") ?: ""
+        set(v) = sp.edit().putString("teamCode", v).apply()
+    var teamSec: Int
+        get() = gi("teamSec", 60)
+        set(v) = pi("teamSec", v)
+    var teamOn: Boolean
+        get() = gb("teamOn", false)
+        set(v) = pb("teamOn", v)
+    val deviceId: String
+        get() {
+            var v = sp.getString("devId", null)
+            if (v == null) {
+                v = java.util.UUID.randomUUID().toString().replace("-", "").take(10)
+                sp.edit().putString("devId", v).apply()
+            }
+            return v
+        }
+    var beaconName: String
+        get() = sp.getString("beaconName", "") ?: ""
+        set(v) = sp.edit().putString("beaconName", v).apply()
+    var beaconSvc: Int
+        get() = gi("beaconSvc", 1)
+        set(v) = pi("beaconSvc", v)
+    var beaconSec: Int
+        get() = gi("beaconSec", 60)
+        set(v) = pi("beaconSec", v)
+    var hamOk: Boolean
+        get() = gb("hamOk", false)
+        set(v) = pb("hamOk", v)
     var lastType: Int
         get() = gi("lastType", 1)
         set(v) = pi("lastType", v)

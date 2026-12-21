@@ -92,6 +92,13 @@ COVERAGE
 BLOCKING TERRAIN
 When the path is blocked, a pulsing red ! marks the ridge on the map. Tap it to save it as a marker, copy its coordinates, or find relay spots.
 
+RELAY POS LX
+Tools > Relay POS LX searches around A and B for places where a third radio could hear both. Tap a result and the app drops a marker, draws both hops, shows the weaker hop's path analysis, and paints that spot's coverage, so you can check it's worth the hike before you go.
+
+TEAM POSITIONS
+\u2022 Tools > Team sharing: over the internet. Make a team code, give it to your team, and everyone appears on each other's maps. Encrypted; only people with the code can see you.
+\u2022 Tools > Position sharing over the radio: no signal needed. Your phone sends a short burst of tones through your radio; teammates' phones decode it from their radio's speaker. Read Radio rules first: GMRS bursts must be 1 second or shorter and 30 seconds apart, on 462 MHz channels.
+
 RADIOS ON THE MAP
 Tap any marker and tick "This marker is a radio", then pick its radio. A, B and radio markers all join the team link matrix (with link lines and optional coverage for each) and the antenna height what-if.
 

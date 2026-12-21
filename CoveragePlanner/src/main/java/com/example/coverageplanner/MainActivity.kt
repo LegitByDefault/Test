@@ -61,7 +61,7 @@ class MainActivity : Activity() {
         Equip("Base 25 W, 10 m mast", 25.0, 10.0, 6.0),
         Equip("Repeater 50 W, 30 m", 50.0, 30.0, 6.0)
     )
-    internal val freqs = listOf(462.6 to "GMRS 462.6", 467.6 to "GMRS 467.6", 146.5 to "2 m 146.5", 151.9 to "MURS 151.9")
+    internal val freqs = listOf(462.6 to "GMRS 462/467 MHz", 151.9 to "MURS 151/154 MHz", 146.5 to "2 m ham 144-148 MHz")
 
     internal var target = 'A'
     internal var busy = false
@@ -79,6 +79,10 @@ class MainActivity : Activity() {
     internal val ovMark = HashMap<Long, Double>()
     internal val ovRep = HashMap<Long, Double>()
     internal var blockerInfo = ""
+    internal val rfMembers = java.util.concurrent.ConcurrentHashMap<String, Member>()
+    internal var rfListening = false
+    internal var beaconAuto = false
+    internal val ui = android.os.Handler(android.os.Looper.getMainLooper())
 
     internal fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -138,6 +142,12 @@ class MainActivity : Activity() {
         installCrashLogger()
         Net.start(this)
         store = Store(this)
+        val sp0 = getSharedPreferences("planner", MODE_PRIVATE)
+        if (!sp0.getBoolean("freqMig", false)) {
+            store.fIdx = when (store.fIdx) { 1 -> 0; 2 -> 2; 3 -> 1; else -> 0 }
+            sp0.edit().putBoolean("freqMig", true).apply()
+        }
+        if (store.fIdx >= freqs.size) store.fIdx = 0
         dem = Dem(this)
         tiles = Tiles(this)
         marks = store.marks()
@@ -158,6 +168,8 @@ class MainActivity : Activity() {
         map.reps = reps
         map.onPickRep = { showRepDialog(it) }
         map.onPickBlocker = { showBlockerDialog() }
+        map.onPickMember = { showMemberDialog(it) }
+        TeamNet.listener = { runOnUiThread { pushMembers() } }
         map.base = Base.values()[store.base.coerceIn(0, 2)]
         pushMarks()
         profile = ProfileView(this)
@@ -309,6 +321,21 @@ class MainActivity : Activity() {
 
     internal fun say(s: String) = runOnUiThread { status.text = s }
 
+    internal fun pushMembers() {
+        map.members = TeamNet.members.values.toList() + rfMembers.values.toList()
+        map.invalidate()
+    }
+
+    internal fun resumeTeam() {
+        if (store.teamOn && !TeamNet.running && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            try {
+                startForegroundService(Intent(this, TeamService::class.java))
+            } catch (t: Throwable) {
+            }
+        }
+        pushMembers()
+    }
+
     internal fun showProfileView() {
         profile.visibility = View.VISIBLE
         routeView.visibility = View.GONE
@@ -397,6 +424,10 @@ class MainActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
+        if (code == 9 && res.isNotEmpty() && res[0] == PackageManager.PERMISSION_GRANTED) {
+            startRfListen()
+            return
+        }
         if (res.isNotEmpty() && res[0] == PackageManager.PERMISSION_GRANTED) {
             pendingLocate?.let {
                 pendingLocate = null
@@ -413,7 +444,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun startLocUpdates() {
+    internal fun startLocUpdates() {
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
         try {
             getSystemService(LocationManager::class.java).requestLocationUpdates(LocationManager.FUSED_PROVIDER, 5000L, 5f, locListener)
@@ -489,10 +520,12 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         startCompass()
+        resumeTeam()
     }
 
     override fun onPause() {
         super.onPause()
+        stopRadio()
         stopCompass()
         store.mapLat = map.cLat
         store.mapLon = map.cLon
@@ -572,7 +605,7 @@ class MainActivity : Activity() {
         if (worst < 0 && r.worstObstructionM <= 0) {
             sb.append("The path is clear, but these radios fall %.0f dB short over this distance. More power, a better or higher antenna, or a relay would close it.\n".format(-worst))
         } else if (worst < 0) {
-            sb.append("Blocked by terrain and short on signal. Try raising an antenna (Tools > height what-if) or Tools > Relay spot finder.\n")
+            sb.append("Blocked by terrain and short on signal. Try raising an antenna (Tools > height what-if) or Tools > Relay POS LX.\n")
         }
         sb.append("Path loss %.0f dB (distance %.0f, terrain %.0f). ".format(r.baseLoss + r.diffLoss, r.baseLoss, r.diffLoss))
         sb.append("Assumes %.0f dB for trees/body, receiver %.0f dBm, %.0f dB wanted for reliable.".format(l.extraLossDb, l.sensDbm, l.fadeDb))

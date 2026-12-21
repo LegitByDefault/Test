@@ -73,6 +73,8 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
     var routeData: RouteData? = null
     var fadeDb = 10.0
     var onPickRep: ((Rep) -> Unit)? = null
+    var members: List<Member> = emptyList()
+    var onPickMember: ((Member) -> Unit)? = null
     var types: Map<Int, MType> = emptyMap()
 
     var overlays: List<Ov> = emptyList()
@@ -333,6 +335,23 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
                 c.drawText(nm, x, ly + label.textSize, label)
             }
         }
+        for (m in members) {
+            val x = sx(m.lon)
+            val y = sy(m.lat)
+            if (x < -60 || y < -60 || x > width + 60 || y > height + 60) continue
+            val age = System.currentTimeMillis() - m.tMs
+            val stale = age > 5 * 60000L
+            dot.color = Color.WHITE
+            c.drawCircle(x, y, 21f, dot)
+            dot.color = if (stale) Color.GRAY else Color.HSVToColor(floatArrayOf((Math.abs(m.id.hashCode()) % 360).toFloat(), 0.75f, 0.85f))
+            c.drawCircle(x, y, 18f, dot)
+            txt.textAlign = Paint.Align.CENTER
+            c.drawText(m.name.take(1).uppercase(), x, y + txt.textSize * 0.35f, txt)
+            val nm = m.name + (if (m.rf) " \uD83D\uDCFB" else "") + " \u2022 " + ageText(age)
+            val w = label.measureText(nm)
+            c.drawRoundRect(x - w / 2 - 6, y + 25, x + w / 2 + 6, y + 25 + label.textSize + 6, 8f, 8f, labelBg)
+            c.drawText(nm, x, y + 25 + label.textSize, label)
+        }
         blocker?.let {
             val bx = sx(it[1])
             val by = sy(it[0])
@@ -414,6 +433,12 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
 
         override fun onSingleTapUp(e: MotionEvent): Boolean {
             val reach = 40f
+            for (m in members) {
+                if (Math.hypot((sx(m.lon) - e.x).toDouble(), (sy(m.lat) - e.y).toDouble()) < reach) {
+                    onPickMember?.invoke(m)
+                    return true
+                }
+            }
             blocker?.let {
                 if (Math.hypot((sx(it[1]) - e.x).toDouble(), (sy(it[0]) - e.y).toDouble()) < 52) {
                     onPickBlocker?.invoke()
@@ -664,5 +689,14 @@ class RouteView(ctx: Context) : View(ctx) {
         c.drawText("start", 6f, height - 6f, p)
         p.textAlign = Paint.Align.RIGHT
         c.drawText("%.1f km".format(r.total / 1000), width - 6f, height - 6f, p)
+    }
+}
+
+fun ageText(ms: Long): String {
+    val sec = ms / 1000
+    return when {
+        sec < 45 -> "now"
+        sec < 3600 -> "${(sec + 30) / 60} min ago"
+        else -> "${sec / 3600} h ago"
     }
 }
