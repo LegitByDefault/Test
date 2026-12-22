@@ -225,11 +225,16 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
             if (!pending.add(k)) return null
         }
         pool.execute {
-            val bmp: Bitmap? = if (b == Base.TERRAIN) {
-                val e = dem.tile(z, x, y, true)
-                if (e != null) render(z, x, y, e) else null
-            } else {
-                tiles.bitmap(b, z, x, y, true)
+            var bmp: Bitmap? = null
+            try {
+                bmp = if (b == Base.TERRAIN) {
+                    val e = dem.tile(z, x, y, true)
+                    if (e != null) render(z, x, y, e) else null
+                } else {
+                    tiles.bitmap(b, z, x, y, true)
+                }
+            } catch (t: Throwable) {
+                bmp = null
             }
             if (bmp != null) cache.put(k, bmp) else synchronized(pending) { failedAt[k] = System.currentTimeMillis() }
             synchronized(pending) { pending.remove(k) }

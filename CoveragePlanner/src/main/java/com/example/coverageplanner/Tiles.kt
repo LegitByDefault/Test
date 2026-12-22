@@ -71,9 +71,11 @@ class Tiles(ctx: Context) {
             if (c.responseCode == 200) {
                 val bytes = c.inputStream.use { it.readBytes() }
                 f.parentFile?.mkdirs()
-                f.writeBytes(bytes)
+                val tmp = File(f.parentFile, f.name + "." + Thread.currentThread().id + "." + System.nanoTime() + ".tmp")
+                tmp.writeBytes(bytes)
+                if (!tmp.renameTo(f)) tmp.delete()
                 c.disconnect()
-                return true
+                return f.exists()
             }
             c.disconnect()
         } catch (t: Throwable) {
@@ -86,8 +88,12 @@ class Tiles(ctx: Context) {
         if (!f.exists() && !(net && ensure(b, z, x, y))) return null
         val o = BitmapFactory.Options()
         o.inPreferredConfig = Bitmap.Config.RGB_565
-        val bmp = BitmapFactory.decodeFile(f.path, o)
-        if (bmp == null) f.delete()
+        val bmp = try {
+            BitmapFactory.decodeFile(f.path, o)
+        } catch (t: Throwable) {
+            null
+        }
+        if (bmp == null) try { f.delete() } catch (t: Throwable) { }
         return bmp
     }
 
@@ -99,9 +105,14 @@ class Tiles(ctx: Context) {
         val latch = CountDownLatch(total)
         for ((z, x, y) in tiles) {
             pool.execute {
-                if (!cancel() && !ensure(b, z, x, y)) failed.incrementAndGet()
-                progress(done.incrementAndGet(), total)
-                latch.countDown()
+                try {
+                    if (!cancel() && !ensure(b, z, x, y)) failed.incrementAndGet()
+                } catch (t: Throwable) {
+                    failed.incrementAndGet()
+                } finally {
+                    progress(done.incrementAndGet(), total)
+                    latch.countDown()
+                }
             }
         }
         latch.await()

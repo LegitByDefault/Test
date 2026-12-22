@@ -50,9 +50,12 @@ class Dem(ctx: Context) {
             if (c.responseCode == 200) {
                 val bytes = c.inputStream.use { it.readBytes() }
                 if (decode(bytes) != null) {
-                    f.writeBytes(bytes)
+                    // write to a private temp file, then rename, so nobody ever reads a half-written tile
+                    val tmp = File(dir, "${z}_${x}_$y.${Thread.currentThread().id}.${System.nanoTime()}.tmp")
+                    tmp.writeBytes(bytes)
+                    if (!tmp.renameTo(f)) tmp.delete()
                     c.disconnect()
-                    return true
+                    return f.exists()
                 }
             }
             c.disconnect()
@@ -67,9 +70,14 @@ class Dem(ctx: Context) {
         synchronized(mem) { mem[k]?.let { return it } }
         val f = fileOf(z, x, y)
         if (!f.exists() && !(net && ensure(z, x, y))) return null
-        val data = decode(f.readBytes())
+        val bytes = try {
+            f.readBytes()
+        } catch (t: Throwable) {
+            return null
+        }
+        val data = decode(bytes)
         if (data == null) {
-            f.delete()
+            try { f.delete() } catch (t: Throwable) { }
             return null
         }
         synchronized(mem) { mem[k] = data }
@@ -84,9 +92,14 @@ class Dem(ctx: Context) {
         val latch = CountDownLatch(total)
         for ((z, x, y) in tiles) {
             pool.execute {
-                if (!cancel() && !ensure(z, x, y)) failed.incrementAndGet()
-                progress(done.incrementAndGet(), total)
-                latch.countDown()
+                try {
+                    if (!cancel() && !ensure(z, x, y)) failed.incrementAndGet()
+                } catch (t: Throwable) {
+                    failed.incrementAndGet()
+                } finally {
+                    progress(done.incrementAndGet(), total)
+                    latch.countDown()
+                }
             }
         }
         latch.await()
