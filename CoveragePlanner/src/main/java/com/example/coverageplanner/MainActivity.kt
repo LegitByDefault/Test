@@ -64,7 +64,16 @@ class MainActivity : Activity() {
     internal val freqs = listOf(462.6 to "GMRS 462/467 MHz", 151.9 to "MURS 151/154 MHz", 146.5 to "2 m ham 144-148 MHz")
 
     internal var target = 'A'
+    private var waitBox: View? = null
+    private var waitText: TextView? = null
     internal var busy = false
+        set(v) {
+            field = v
+            runOnUiThread {
+                if (busy) waitText?.text = ""
+                waitBox?.visibility = if (busy) View.VISIBLE else View.GONE
+            }
+        }
     internal var lastLoc: Location? = null
     private var pendingLocate: ((Location) -> Unit)? = null
     internal var marks = mutableListOf<Mark>()
@@ -295,7 +304,10 @@ class MainActivity : Activity() {
         routeView.visibility = View.GONE
         root.addView(profileHost, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(130)))
         root.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 2f))
-        setContentView(root)
+        val screen = FrameLayout(this)
+        screen.addView(root)
+        screen.addView(buildWaitBox())
+        setContentView(screen)
         refresh()
         root.post { showLastCrash() }
     }
@@ -319,7 +331,38 @@ class MainActivity : Activity() {
         updateBearings()
     }
 
-    internal fun say(s: String) = runOnUiThread { status.text = s }
+    internal fun say(s: String) = runOnUiThread {
+        status.text = s
+        waitText?.text = s
+    }
+
+    // Dims the screen and blocks taps while a long job runs.
+    private fun buildWaitBox(): View {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.gravity = Gravity.CENTER
+        box.setBackgroundColor(Color.argb(170, 0, 0, 0))
+        box.isClickable = true
+        box.visibility = View.GONE
+        fun text(size: Float) = TextView(this).also {
+            it.textSize = size
+            it.setTextColor(Color.WHITE)
+            it.gravity = Gravity.CENTER
+            it.setPadding(dp(24), dp(8), dp(24), dp(8))
+        }
+        box.addView(android.widget.ProgressBar(this))
+        box.addView(text(20f).also { it.text = "Please wait..." })
+        val detail = text(14f)
+        box.addView(detail)
+        val hide = Button(this)
+        hide.text = "Hide"
+        hide.isAllCaps = false
+        hide.setOnClickListener { box.visibility = View.GONE }
+        box.addView(hide, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        waitText = detail
+        waitBox = box
+        return box
+    }
 
     internal fun pushMembers() {
         map.members = TeamNet.members.values.toList() + rfMembers.values.toList()
