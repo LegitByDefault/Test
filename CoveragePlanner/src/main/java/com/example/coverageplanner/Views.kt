@@ -74,6 +74,11 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
     var fadeDb = 10.0
     var onPickRep: ((Rep) -> Unit)? = null
     var members: List<Member> = emptyList()
+    var me: DoubleArray? = null
+        set(v) {
+            field = v
+            invalidate()
+        }
     var onPickMember: ((Member) -> Unit)? = null
     var types: Map<Int, MType> = emptyMap()
 
@@ -357,6 +362,7 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
             c.drawRoundRect(x - w / 2 - 6, y + 25, x + w / 2 + 6, y + 25 + label.textSize + 6, 8f, 8f, labelBg)
             c.drawText(nm, x, y + 25 + label.textSize, label)
         }
+        me?.let { drawMe(c, sx(it[1]), sy(it[0])) }
         blocker?.let {
             val bx = sx(it[1])
             val by = sy(it[0])
@@ -398,6 +404,24 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
             c.drawCircle(sx(p[1]), sy(p[0]), 9f, rp)
             rp.color = if (i == 0) Color.rgb(40, 180, 70) else if (i == route.size - 1) Color.rgb(230, 60, 60) else Color.rgb(0, 150, 190)
             c.drawCircle(sx(p[1]), sy(p[0]), 6f, rp)
+        }
+    }
+
+    // Crosshair on the phone's own position: red with a white edge.
+    private fun drawMe(c: Canvas, x: Float, y: Float) {
+        val d = resources.displayMetrics.density
+        val r = 9 * d
+        val end = 24 * d
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.style = Paint.Style.STROKE
+        for ((color, w) in listOf(Color.WHITE to 5 * d, Color.RED to 2.5f * d)) {
+            p.color = color
+            p.strokeWidth = w
+            c.drawCircle(x, y, r, p)
+            c.drawLine(x - end, y, x - r, y, p)
+            c.drawLine(x + r, y, x + end, y, p)
+            c.drawLine(x, y - end, x, y - r, p)
+            c.drawLine(x, y + r, x, y + end, p)
         }
     }
 

@@ -455,6 +455,7 @@ class MainActivity : Activity() {
             lm.getCurrentLocation(LocationManager.FUSED_PROVIDER, null, mainExecutor) { loc ->
                 if (loc != null) {
                     lastLoc = loc
+                    map.me = doubleArrayOf(loc.latitude, loc.longitude)
                     cb(loc)
                 } else {
                     val last = lastLoc
@@ -483,6 +484,7 @@ class MainActivity : Activity() {
     private val locListener = object : LocationListener {
         override fun onLocationChanged(loc: Location) {
             lastLoc = loc
+            map.me = doubleArrayOf(loc.latitude, loc.longitude)
             updateBearings()
         }
     }
@@ -554,15 +556,12 @@ class MainActivity : Activity() {
 
     private fun stopCompass() {
         getSystemService(SensorManager::class.java).unregisterListener(sensorListener)
-        try {
-            getSystemService(LocationManager::class.java).removeUpdates(locListener)
-        } catch (t: Throwable) {
-        }
     }
 
     override fun onResume() {
         super.onResume()
         startCompass()
+        startLocUpdates()
         resumeTeam()
     }
 
@@ -570,6 +569,10 @@ class MainActivity : Activity() {
         super.onPause()
         stopRadio()
         stopCompass()
+        try {
+            getSystemService(LocationManager::class.java).removeUpdates(locListener)
+        } catch (t: Throwable) {
+        }
         store.mapLat = map.cLat
         store.mapLon = map.cLon
         store.mapZoom = map.zoom
