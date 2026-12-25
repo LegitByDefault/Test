@@ -168,6 +168,13 @@ class MainActivity : Activity() {
         if (store.fIdx >= freqs.size) store.fIdx = 0
         dem = Dem(this)
         tiles = Tiles(this)
+        if (savedInstanceState == null) clearTempMaps()
+        // Older versions saved browsed and downloaded maps together, so clear them once.
+        if (!sp0.getBoolean("mapSplit", false)) {
+            dem.dir.listFiles()?.forEach { it.deleteRecursively() }
+            tiles.root.listFiles()?.forEach { it.deleteRecursively() }
+            sp0.edit().putBoolean("mapSplit", true).apply()
+        }
         marks = store.marks()
         types = store.types()
         map = MapView(this, dem, tiles)
@@ -599,6 +606,16 @@ class MainActivity : Activity() {
         startCompass()
         startLocUpdates()
         resumeTeam()
+    }
+
+    private fun clearTempMaps() {
+        dem.temp.deleteRecursively()
+        tiles.temp.deleteRecursively()
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) clearTempMaps()
+        super.onDestroy()
     }
 
     override fun onPause() {

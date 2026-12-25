@@ -46,9 +46,21 @@ object Net {
 
 fun dirSize(f: File): Long = if (f.isFile) f.length() else (f.listFiles()?.sumOf { dirSize(it) } ?: 0L)
 
-/** Satellite and topo tiles from the free USGS National Map (US coverage), cached on disk. */
+// Moves a browsed tile into offline storage without ever exposing a half-written file.
+internal fun keepCopy(from: File, to: File): Boolean = try {
+    to.parentFile?.mkdirs()
+    val tmp = File(to.parentFile, to.name + "." + System.nanoTime() + ".tmp")
+    from.copyTo(tmp, true)
+    if (!tmp.renameTo(to)) tmp.delete()
+    to.exists()
+} catch (t: Throwable) {
+    false
+}
+
+/** Satellite and topo tiles from the free USGS National Map (US coverage). Downloads are kept, browsing is temporary. */
 class Tiles(ctx: Context) {
     val root = File(ctx.filesDir, "tiles").also { it.mkdirs() }
+    val temp = File(ctx.cacheDir, "tiles")
     private val pool = Executors.newFixedThreadPool(4)
 
     private fun url(b: Base, z: Int, x: Int, y: Int): String {
@@ -56,12 +68,16 @@ class Tiles(ctx: Context) {
         return "https://basemap.nationalmap.gov/arcgis/rest/services/$svc/MapServer/tile/$z/$y/$x"
     }
 
-    private fun file(b: Base, z: Int, x: Int, y: Int) = File(root, "${b.name}/${z}_${x}_$y.img")
+    private fun saved(b: Base, z: Int, x: Int, y: Int) = File(root, "${b.name}/${z}_${x}_$y.img")
+    private fun browsed(b: Base, z: Int, x: Int, y: Int) = File(temp, "${b.name}/${z}_${x}_$y.img")
+    private fun file(b: Base, z: Int, x: Int, y: Int) = saved(b, z, x, y).let { if (it.exists()) it else browsed(b, z, x, y) }
 
     /** Make sure the tile is on disk. */
-    fun ensure(b: Base, z: Int, x: Int, y: Int): Boolean {
-        val f = file(b, z, x, y)
-        if (f.exists()) return true
+    fun ensure(b: Base, z: Int, x: Int, y: Int, keep: Boolean = false): Boolean {
+        if (saved(b, z, x, y).exists()) return true
+        val t = browsed(b, z, x, y)
+        if (t.exists()) return !keep || keepCopy(t, saved(b, z, x, y))
+        val f = if (keep) saved(b, z, x, y) else t
         if (!Net.online) return false
         try {
             val c = URL(url(b, z, x, y)).openConnection() as HttpURLConnection
@@ -106,7 +122,7 @@ class Tiles(ctx: Context) {
         for ((z, x, y) in tiles) {
             pool.execute {
                 try {
-                    if (!cancel() && !ensure(b, z, x, y)) failed.incrementAndGet()
+                    if (!cancel() && !ensure(b, z, x, y, true)) failed.incrementAndGet()
                 } catch (t: Throwable) {
                     failed.incrementAndGet()
                 } finally {

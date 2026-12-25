@@ -17,6 +17,7 @@ import kotlin.math.tan
 /** Elevation from free AWS "Terrarium" terrain tiles, cached on disk so repeat areas work offline. */
 class Dem(ctx: Context) {
     val dir = File(ctx.filesDir, "dem").also { it.mkdirs() }
+    val temp = File(ctx.cacheDir, "dem")
     private val mem = object : LinkedHashMap<Long, FloatArray>(160, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, FloatArray>?) = size > 150
     }
@@ -35,12 +36,17 @@ class Dem(ctx: Context) {
         }
     }
 
-    private fun fileOf(z: Int, x: Int, y: Int) = File(dir, "${z}_${x}_$y.png")
+    private fun saved(z: Int, x: Int, y: Int) = File(dir, "${z}_${x}_$y.png")
+    private fun browsed(z: Int, x: Int, y: Int) = File(temp, "${z}_${x}_$y.png")
+    private fun fileOf(z: Int, x: Int, y: Int) = saved(z, x, y).let { if (it.exists()) it else browsed(z, x, y) }
 
     /** Make sure the tile is on disk. */
-    fun ensure(z: Int, x: Int, y: Int): Boolean {
-        val f = fileOf(z, x, y)
-        if (f.exists()) return true
+    fun ensure(z: Int, x: Int, y: Int, keep: Boolean = false): Boolean {
+        if (saved(z, x, y).exists()) return true
+        val t = browsed(z, x, y)
+        if (t.exists()) return !keep || keepCopy(t, saved(z, x, y))
+        val f = if (keep) saved(z, x, y) else t
+        f.parentFile?.mkdirs()
         if (!Net.online) return false
         try {
             val c = URL("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/$z/$x/$y.png").openConnection() as HttpURLConnection
@@ -51,7 +57,7 @@ class Dem(ctx: Context) {
                 val bytes = c.inputStream.use { it.readBytes() }
                 if (decode(bytes) != null) {
                     // write to a private temp file, then rename, so nobody ever reads a half-written tile
-                    val tmp = File(dir, "${z}_${x}_$y.${Thread.currentThread().id}.${System.nanoTime()}.tmp")
+                    val tmp = File(f.parentFile, "${z}_${x}_$y.${Thread.currentThread().id}.${System.nanoTime()}.tmp")
                     tmp.writeBytes(bytes)
                     if (!tmp.renameTo(f)) tmp.delete()
                     c.disconnect()
@@ -85,7 +91,7 @@ class Dem(ctx: Context) {
     }
 
     /** Download all tiles in the list; progress(done, total). Returns how many failed. */
-    fun prefetch(tiles: Collection<Triple<Int, Int, Int>>, cancel: () -> Boolean = { false }, progress: (Int, Int) -> Unit): Int {
+    fun prefetch(tiles: Collection<Triple<Int, Int, Int>>, cancel: () -> Boolean = { false }, keep: Boolean = false, progress: (Int, Int) -> Unit): Int {
         val total = tiles.size
         val done = AtomicInteger(0)
         val failed = AtomicInteger(0)
@@ -93,7 +99,7 @@ class Dem(ctx: Context) {
         for ((z, x, y) in tiles) {
             pool.execute {
                 try {
-                    if (!cancel() && !ensure(z, x, y)) failed.incrementAndGet()
+                    if (!cancel() && !ensure(z, x, y, keep)) failed.incrementAndGet()
                 } catch (t: Throwable) {
                     failed.incrementAndGet()
                 } finally {

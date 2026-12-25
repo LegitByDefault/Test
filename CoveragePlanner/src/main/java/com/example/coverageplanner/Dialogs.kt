@@ -498,7 +498,7 @@ internal fun MainActivity.showOffline() {
         info.text = "This will download about $total tiles, roughly %.0f MB.".format(mb) +
             if (total > 12000) "\nToo big. Zoom the map in, pick a smaller radius, or lower the detail." else ""
         bGo.isEnabled = total in 1..12000
-        stored.text = "Saved on this phone now: %.0f MB (everything you've browsed or downloaded).".format((dirSize(dem.dir) + dirSize(tiles.root)) / 1048576.0)
+        stored.text = "Saved for offline use: %.0f MB (only what you've downloaded).".format((dirSize(dem.dir) + dirSize(tiles.root)) / 1048576.0)
     }
     bArea.setOnClickListener { areaMode = 1 - areaMode; upd() }
     bZ.setOnClickListener { maxZ = if (maxZ >= 15) 12 else maxZ + 1; upd() }
@@ -520,7 +520,7 @@ internal fun MainActivity.showOffline() {
         Thread {
             var failed = 0
             val cancel = { cancelDownload }
-            failed += dem.prefetch(terrain, cancel) { dn, tt -> runOnUiThread { msg.text = "Terrain data $dn / $tt" } }
+            failed += dem.prefetch(terrain, cancel, true) { dn, tt -> runOnUiThread { msg.text = "Terrain data $dn / $tt" } }
             if (sat.isNotEmpty() && !cancelDownload) failed += tiles.prefetch(Base.SATELLITE, sat, cancel) { dn, tt -> runOnUiThread { msg.text = "Satellite $dn / $tt" } }
             if (topo.isNotEmpty() && !cancelDownload) failed += tiles.prefetch(Base.TOPO, topo, cancel) { dn, tt -> runOnUiThread { msg.text = "Topo $dn / $tt" } }
             runOnUiThread {
@@ -534,6 +534,8 @@ internal fun MainActivity.showOffline() {
         confirm("Delete all saved map and terrain data? You'd need signal to see the map again.", "Delete") {
             dem.dir.listFiles()?.forEach { it.deleteRecursively() }
             tiles.root.listFiles()?.forEach { it.deleteRecursively() }
+            dem.temp.deleteRecursively()
+            tiles.temp.deleteRecursively()
             Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show()
             upd()
         }
