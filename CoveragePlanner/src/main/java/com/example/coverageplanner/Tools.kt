@@ -110,7 +110,7 @@ internal fun MainActivity.routeCheck() {
         status.text = "Draw a route first: set Tap sets to route and tap along the path, or import a GPX."
         return
     }
-    if (busy) return
+    if (busy) return stillWorking()
     busy = true
     val link = link()
     val pts = route.toList()
@@ -190,7 +190,7 @@ internal fun MainActivity.relayFinder() {
         status.text = "Set both A and B first."
         return
     }
-    if (busy) return
+    if (busy) return stillWorking()
     busy = true
     val base = link()
     Thread {
@@ -303,7 +303,7 @@ internal fun MainActivity.tripInfo() {
         dialog("Trip info", vbox().also { it.addView(label(sb.toString())) }, "Close")
         return
     }
-    if (busy) return
+    if (busy) return stillWorking()
     busy = true
     val pts = route.toList()
     Thread {

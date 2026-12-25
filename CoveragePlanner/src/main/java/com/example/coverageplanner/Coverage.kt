@@ -119,7 +119,7 @@ internal fun MainActivity.coverage() {
 }
 
 internal fun MainActivity.runCoverage(jobs: List<CovJob>, base: Link) {
-    if (busy) return
+    if (busy) return stillWorking()
     busy = true
     Thread {
         try {

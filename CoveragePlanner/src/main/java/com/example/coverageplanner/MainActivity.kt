@@ -61,7 +61,8 @@ class MainActivity : Activity() {
         Equip("Base 25 W, 10 m mast", 25.0, 10.0, 6.0),
         Equip("Repeater 50 W, 30 m", 50.0, 30.0, 6.0)
     )
-    internal val freqs = listOf(462.6 to "GMRS 462/467 MHz", 151.9 to "MURS 151/154 MHz", 146.5 to "2 m ham 144-148 MHz")
+    internal val freqs = listOf(462.6 to "GMRS 462/467 MHz", 151.9 to "MURS 151/154 MHz", 146.5 to "2 m ham 144-148 MHz") +
+        CHANNEL_LIST.map { it.rx to "${it.name} (%.4f MHz)".format(it.rx) }
 
     internal var target = 'A'
     private var waitBox: View? = null
@@ -221,7 +222,7 @@ class MainActivity : Activity() {
         btnCopyB.text = "Copy B"
         btnEqA = btn { cycleEq(true) }
         btnEqB = btn { cycleEq(false) }
-        btnFreq = btn { store.fIdx = (store.fIdx + 1) % freqs.size; refresh() }
+        btnFreq = btn { pickChannel() }
         btnRadius = btn { showRadius() }
         btnCovMode = btn { showCoverageMode() }
         val btnAnalyze = btn { analyze() }
@@ -324,11 +325,37 @@ class MainActivity : Activity() {
         btnTarget.text = "Tap sets: " + when (target) { 'A' -> "A"; 'B' -> "B"; 'M' -> "marker"; else -> "route" }
         btnEqA.text = "A: " + eq(store.eqA).name
         btnEqB.text = "B: " + eq(store.eqB).name
-        btnFreq.text = "Freq: " + freqs[store.fIdx].second
+        btnFreq.text = "Channel: " + freqs[store.fIdx].second
         btnRadius.text = "Radius: " + radiusLabel()
         btnCovMode.text = "Coverage: " + COV_MODES[store.covMode].replace(" (two colors)", "")
         btnBase.text = "Map: " + map.base.label
         updateBearings()
+    }
+
+    private fun pickChannel() {
+        val generic = freqs.size - CHANNEL_LIST.size
+        // channels first, other bands at the bottom
+        val order = (generic until freqs.size) + (0 until generic)
+        val items = order.map { i ->
+            if (i < generic) freqs[i].second
+            else CHANNEL_LIST[i - generic].let { "%s     %.4f MHz".format(it.name, it.rx) }
+        }.toTypedArray()
+        val dlg = android.app.AlertDialog.Builder(this)
+            .setTitle("Pick a channel")
+            .setSingleChoiceItems(items, order.indexOf(store.fIdx)) { d, n ->
+                store.fIdx = order[n]
+                refresh()
+                d.dismiss()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+        dlg.listView.divider = android.graphics.drawable.ColorDrawable(Color.GRAY)
+        dlg.listView.dividerHeight = dp(1)
+    }
+
+    internal fun stillWorking() {
+        waitBox?.visibility = View.VISIBLE
+        Toast.makeText(this, "Still working on the last job. Try again when it's done.", Toast.LENGTH_LONG).show()
     }
 
     internal fun say(s: String) = runOnUiThread {
@@ -599,7 +626,7 @@ class MainActivity : Activity() {
             status.text = "Tap the map to set both A and B first."
             return
         }
-        if (busy) return
+        if (busy) return stillWorking()
         busy = true
         val link = link()
         Thread {

@@ -126,7 +126,7 @@ internal fun MainActivity.teamMatrix() {
 }
 
 private fun MainActivity.computeMatrix(sel: List<Part>, drawLines: Boolean, drawCov: Boolean) {
-    if (busy) return
+    if (busy) return stillWorking()
     busy = true
     val base = link()
     Thread {
@@ -213,7 +213,7 @@ internal fun MainActivity.showWhatIf() {
         status.text = "Set A and B first, or tick some markers as radios. The what-if needs at least two radios."
         return
     }
-    if (busy) return
+    if (busy) return stillWorking()
     busy = true
     status.text = "Loading terrain for the what-if..."
     Thread {

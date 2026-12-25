@@ -60,7 +60,7 @@ private const val HOWTO = """HOW-TO GUIDES
 CAN TWO RADIOS TALK?
 1. Tap the map for A, then for B (or use GPS \u2192 A for your own spot).
 2. Tap the A: and B: buttons to pick each radio (power, antenna height, gain).
-3. Pick the service with Freq:.
+3. Pick a channel or band with the Channel: button.
 4. Tap Analyze path. Read the verdict and margins. If a ridge blocks the path, a pulsing red ! appears on the map; tap it for options.
 
 WHERE CAN THIS RADIO BE HEARD?
@@ -98,6 +98,24 @@ Copy their message, then tap Paste coords \u2192 B. If the app can't read it, it
 
 MAKE THE ESTIMATES MATCH YOUR EXPERIENCE
 Settings has three dials: receiver sensitivity (lower hears weaker signals), the tree and building allowance (more in forest or town), and the margin counted as reliable. Test a real link, then nudge them until the app agrees."""
+
+private const val PICKER = """CHANNEL PICKER
+
+WHAT IT DOES
+Sets the frequency used for path analysis and coverage. It doesn't program your radio or change the power in the estimate. Power comes from the A: and B: radios.
+
+G = GMRS (licence required)
+F = FRS (no licence)
+R = GMRS repeater (licence required)
+
+G1-G7: wide (25 kHz), up to 5 W ERP.
+G8-G14: narrow (12.5 kHz), up to 0.5 W ERP, handheld only.
+G15-G22: wide, up to 50 W.
+
+F1-F7 and F15-F22: narrow, up to 2 W ERP.
+F8-F14: narrow, up to 0.5 W ERP.
+
+R550-R725: wide, up to 50 W. The frequency shown is what you receive. You transmit 5 MHz higher (R550: 467.5500). Each repeater sets its own tone, so check with its owner."""
 
 private const val CHANNELS = """CHANNEL REFERENCE (US)
 
@@ -145,7 +163,7 @@ private fun MainActivity.page(title: String, text: String) {
 internal fun MainActivity.showHelp() {
     val items = arrayOf(
         "Quick start", "Features overview", "How-to guides", "Glossary of radio terms (searchable)",
-        "Channel reference (FRS, GMRS, MURS)", "Radio rules for position sharing", "How the estimates work"
+        "Channel picker", "Channel reference (FRS, GMRS, MURS)", "Radio rules for position sharing", "How the estimates work"
     )
     AlertDialog.Builder(this).setTitle("Help").setItems(items) { _, i ->
         when (i) {
@@ -153,8 +171,9 @@ internal fun MainActivity.showHelp() {
             1 -> page("Features", FEATURES)
             2 -> page("How-to guides", HOWTO)
             3 -> showGlossary()
-            4 -> page("Channel reference", CHANNELS)
-            5 -> showRules()
+            4 -> page("Channel picker", PICKER)
+            5 -> page("Channel reference", CHANNELS)
+            6 -> showRules()
             else -> page("How the estimates work", MODEL)
         }
     }.setNegativeButton("Close", null).show()
