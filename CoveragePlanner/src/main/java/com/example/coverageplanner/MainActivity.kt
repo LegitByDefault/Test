@@ -61,8 +61,15 @@ class MainActivity : Activity() {
         Equip("Base 25 W, 10 m mast", 25.0, 10.0, 6.0),
         Equip("Repeater 50 W, 30 m", 50.0, 30.0, 6.0)
     )
-    internal val freqs = listOf(462.6 to "GMRS 462/467 MHz", 151.9 to "MURS 151/154 MHz", 146.5 to "2 m ham 144-148 MHz") +
-        CHANNEL_LIST.map { it.rx to "${it.name} (%.4f MHz)".format(it.rx) }
+    internal var freqs: List<Pair<Double, String>> = emptyList()
+    private var channels: List<Channel> = emptyList()
+
+    // Other bands first, then the channels of the active code plug.
+    internal fun loadChannels() {
+        channels = activeChannels()
+        freqs = listOf(462.6 to "GMRS 462/467 MHz", 151.9 to "MURS 151/154 MHz", 146.5 to "2 m ham 144-148 MHz") +
+            channels.map { it.rx to "${it.name} (%.4f MHz)".format(it.rx) }
+    }
 
     internal var target = 'A'
     private var waitBox: View? = null
@@ -152,6 +159,7 @@ class MainActivity : Activity() {
         installCrashLogger()
         Net.start(this)
         store = Store(this)
+        loadChannels()
         val sp0 = getSharedPreferences("planner", MODE_PRIVATE)
         if (!sp0.getBoolean("freqMig", false)) {
             store.fIdx = when (store.fIdx) { 1 -> 0; 2 -> 2; 3 -> 1; else -> 0 }
@@ -333,15 +341,16 @@ class MainActivity : Activity() {
     }
 
     private fun pickChannel() {
-        val generic = freqs.size - CHANNEL_LIST.size
+        val generic = freqs.size - channels.size
         // channels first, other bands at the bottom
         val order = (generic until freqs.size) + (0 until generic)
         val items = order.map { i ->
             if (i < generic) freqs[i].second
-            else CHANNEL_LIST[i - generic].let { "%s     %.4f MHz".format(it.name, it.rx) }
+            else channels[i - generic].let { "%s     %.4f MHz".format(it.name, it.rx) }
         }.toTypedArray()
         val dlg = android.app.AlertDialog.Builder(this)
             .setTitle("Pick a channel")
+            .setNeutralButton("Code plugs") { _, _ -> showProfiles() }
             .setSingleChoiceItems(items, order.indexOf(store.fIdx)) { d, n ->
                 store.fIdx = order[n]
                 refresh()

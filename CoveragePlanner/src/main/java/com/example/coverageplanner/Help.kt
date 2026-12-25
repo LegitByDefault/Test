@@ -115,7 +115,10 @@ G15-G22: wide, up to 50 W.
 F1-F7 and F15-F22: narrow, up to 2 W ERP.
 F8-F14: narrow, up to 0.5 W ERP.
 
-R550-R725: wide, up to 50 W. The frequency shown is what you receive. You transmit 5 MHz higher (R550: 467.5500). Each repeater sets its own tone, so check with its owner."""
+R550-R725: wide, up to 50 W. The frequency shown is what you receive. You transmit 5 MHz higher (R550: 467.5500). Each repeater sets its own tone, so check with its owner.
+
+YOUR OWN CODE PLUG
+Tap Channel:, then Code plugs, then Import file. Use a CSV or tab-separated export from your programming software. Name the profile, for example by radio and state. Tap a profile there to use, rename or delete it. Profiles stay on this phone."""
 
 private const val CHANNELS = """CHANNEL REFERENCE (US)
 
