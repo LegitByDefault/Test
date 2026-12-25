@@ -118,7 +118,7 @@ F8-F14: narrow, up to 0.5 W ERP.
 R550-R725: wide, up to 50 W. The frequency shown is what you receive. You transmit 5 MHz higher (R550: 467.5500). Each repeater sets its own tone, so check with its owner.
 
 YOUR OWN CODE PLUG
-Tap Channel:, then Code plugs, then Import file. Use a CSV or tab-separated export from your programming software. Name the profile, for example by radio and state. Tap a profile there to use, rename or delete it. Profiles stay on this phone."""
+Tap Channel:, then Code plugs, then Import file. Use an RT Systems file (tested with KG-935G Plus, FT-65R and RA89), or a CSV or tab-separated export from your programming software. Name the profile, for example by radio and state. Tap a profile there to use, rename or delete it. Profiles stay on this phone."""
 
 private const val CHANNELS = """CHANNEL REFERENCE (US)
 

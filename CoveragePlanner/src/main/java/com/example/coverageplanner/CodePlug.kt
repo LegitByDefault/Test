@@ -50,6 +50,32 @@ private fun splitLine(line: String, sep: Char): List<String> {
     return out
 }
 
+// Reads an RT Systems native file. The header gives where the channel table starts and how
+// many slots it has. Each slot is 295 bytes: used flag, RX Hz, TX Hz, then a UTF-16BE name.
+// Worked out from KG-935G Plus, FT-65R and RA89 files; returns nothing for anything else.
+internal fun parseRtSystems(b: ByteArray): List<Channel> {
+    if (b.size < 0x38 || b[0] != '^'.code.toByte()) return emptyList()
+    fun u32(o: Int): Long = (0..3).fold(0L) { v, i -> v or ((b[o + i].toLong() and 0xFF) shl (8 * i)) }
+    val start = u32(0x30)
+    val count = u32(0x34)
+    if (start < 0x38 || count < 1 || count > 10000 || start + count * 295 > b.size) return emptyList()
+    val out = ArrayList<Channel>()
+    for (k in 0 until count.toInt()) {
+        val o = start.toInt() + k * 295
+        val rx = u32(o + 1) / 1e6
+        if (b[o].toInt() != 1 || rx < 25.0 || rx > 1300.0) continue
+        val name = StringBuilder()
+        for (j in 0 until 32) {
+            var c = ((b[o + 14 + 2 * j].toInt() and 0xFF) shl 8) or (b[o + 15 + 2 * j].toInt() and 0xFF)
+            if (c == 0) break
+            if (c in 0x300..0x3FF) c = c and 0xFF
+            name.append(c.toChar())
+        }
+        out.add(Channel(name.toString().ifBlank { "%.4f".format(rx) }, rx))
+    }
+    return out
+}
+
 // Reads a CSV or tab-separated export that has a header row.
 internal fun parseCodePlug(text: String): List<Channel> {
     val lines = text.removePrefix("\uFEFF").lines().filter { it.isNotBlank() }
@@ -76,9 +102,9 @@ internal fun MainActivity.importCodePlug(uri: Uri) {
     try {
         val bytes = contentResolver.openInputStream(uri)!!.use { it.readBytes() }
         val utf16 = bytes.size > 1 && (bytes[0] == 0xFF.toByte() || bytes[0] == 0xFE.toByte())
-        val channels = parseCodePlug(String(bytes, if (utf16) Charsets.UTF_16 else Charsets.UTF_8))
+        val channels = parseRtSystems(bytes).ifEmpty { parseCodePlug(String(bytes, if (utf16) Charsets.UTF_16 else Charsets.UTF_8)) }
         if (channels.isEmpty()) {
-            dialog("Couldn't read that file", label("It needs to be a CSV or tab-separated export with a header row and a frequency column. A radio software's own save file won't work: use its Export option."), "OK")
+            dialog("Couldn't read that file", label("Use an RT Systems file, or a CSV or tab-separated export with a header row and a frequency column."), "OK")
             return
         }
         var file = "Code plug"
