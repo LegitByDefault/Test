@@ -363,6 +363,10 @@ internal fun MainActivity.exportGpx(share: Boolean) {
 internal fun MainActivity.handleResult(req: Int, res: Int, data: Intent?) {
     val uri: Uri = data?.data ?: return
     if (res != android.app.Activity.RESULT_OK) return
+    if (req == 44) {
+        folderChosen(uri)
+        return
+    }
     if (req == 43) {
         importCodePlug(uri)
         return

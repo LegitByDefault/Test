@@ -166,7 +166,8 @@ private fun MainActivity.page(title: String, text: String) {
 internal fun MainActivity.showHelp() {
     val items = arrayOf(
         "Quick start", "Features overview", "How-to guides", "Glossary of radio terms (searchable)",
-        "Channel picker", "Channel reference (FRS, GMRS, MURS)", "Radio rules for position sharing", "How the estimates work"
+        "Channel picker", "Channel reference (FRS, GMRS, MURS)", "Radio rules for position sharing", "How the estimates work",
+        "Files and backup", "Report a bug"
     )
     AlertDialog.Builder(this).setTitle("Help").setItems(items) { _, i ->
         when (i) {
@@ -177,7 +178,9 @@ internal fun MainActivity.showHelp() {
             4 -> page("Channel picker", PICKER)
             5 -> page("Channel reference", CHANNELS)
             6 -> showRules()
-            else -> page("How the estimates work", MODEL)
+            7 -> page("How the estimates work", MODEL)
+            8 -> showFolder()
+            else -> reportBug()
         }
     }.setNegativeButton("Close", null).show()
 }

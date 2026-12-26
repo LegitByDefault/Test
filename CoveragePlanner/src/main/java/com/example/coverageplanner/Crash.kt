@@ -22,9 +22,10 @@ internal fun MainActivity.showLastCrash() {
     val f = File(filesDir, "crash.txt")
     if (!f.exists()) return
     val txt = f.readText().take(3500)
+    f.copyTo(File(filesDir, "lastcrash.txt"), true)
     f.delete()
     val c = vbox()
-    c.addView(label("The app closed unexpectedly last time. Tap Copy and paste it to me, and I can fix it."))
+    c.addView(label("The app closed unexpectedly last time. Use Help, then Report a bug, to send it in."))
     c.addView(button("Copy details") {
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("crash", txt))
         Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()

@@ -109,7 +109,10 @@ internal fun MainActivity.importCodePlug(uri: Uri) {
         }
         var file = "Code plug"
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-            if (it.moveToFirst()) file = it.getString(0).substringBeforeLast('.')
+            if (it.moveToFirst()) {
+                saveToFolder(it.getString(0), bytes)
+                file = it.getString(0).substringBeforeLast('.')
+            }
         }
         askName("Name this profile (${channels.size} channels)", eq(store.eqA).name + " - " + file, null) { name ->
             val l = profiles()

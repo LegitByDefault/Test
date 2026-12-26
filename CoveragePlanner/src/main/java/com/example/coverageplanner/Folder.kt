@@ -1,0 +1,159 @@
+package com.example.coverageplanner
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.DocumentsContract
+import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+// A folder the user picks. It survives uninstalling the app.
+private const val SETTINGS = "settings.json"
+private const val MAPS = "offline-maps.zip"
+private val PREFS = listOf("planner", "codeplugs")
+
+private fun Context.folderPrefs() = getSharedPreferences("folder", Context.MODE_PRIVATE)
+private fun Context.folder(): Uri? = folderPrefs().getString("uri", null)?.let { Uri.parse(it) }
+
+private fun Context.find(tree: Uri, name: String): Uri? {
+    val kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+    val cols = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+    contentResolver.query(kids, cols, null, null, null)?.use {
+        while (it.moveToNext()) if (it.getString(1) == name) return DocumentsContract.buildDocumentUriUsingTree(tree, it.getString(0))
+    }
+    return null
+}
+
+private fun Context.out(name: String): java.io.OutputStream {
+    val tree = folder()!!
+    val doc = find(tree, name) ?: DocumentsContract.createDocument(
+        contentResolver,
+        DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)),
+        "application/octet-stream", name
+    )!!
+    return contentResolver.openOutputStream(doc, "wt")!!
+}
+
+// Saves a file into the chosen folder, if there is one.
+internal fun Context.saveToFolder(name: String, bytes: ByteArray) {
+    if (folder() == null) return
+    try {
+        out(name).use { it.write(bytes) }
+    } catch (t: Throwable) {
+        Toast.makeText(this, "Couldn't save to your folder. Choose it again in Help.", Toast.LENGTH_LONG).show()
+    }
+}
+
+internal fun MainActivity.folderChosen(uri: Uri) {
+    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    folderPrefs().edit().putString("uri", uri.toString()).apply()
+    showFolder()
+}
+
+internal fun MainActivity.showFolder() {
+    val choose = { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 44) }
+    val c = vbox()
+    val tree = folder()
+    c.addView(label(if (tree == null) "No folder yet. Pick or make one, for example Documents/CoveragePlanner."
+        else "Folder: " + DocumentsContract.getTreeDocumentId(tree).substringAfter(':') +
+            "\nBack up saves settings, markers, code plug profiles and offline maps. Imported code plug files are copied here too. Temporary maps are never saved."))
+    c.addView(button(if (tree == null) "Choose folder" else "Change folder") { choose() })
+    if (tree != null) {
+        c.addView(button("Back up now") { job("Backup") { backUp() } })
+        c.addView(button("Restore from folder") { job("Restore") { restore() } })
+    }
+    dialog("Files and backup", c, "Close")
+}
+
+private fun MainActivity.job(what: String, work: () -> Unit) {
+    if (busy) return stillWorking()
+    busy = true
+    say("$what in progress...")
+    Thread {
+        try {
+            work()
+            say("$what finished.")
+            if (what == "Restore") runOnUiThread { loadChannels(); recreate() }
+        } catch (t: Throwable) {
+            say("$what failed: " + t.message)
+        } finally {
+            busy = false
+        }
+    }.start()
+}
+
+private fun MainActivity.backUp() {
+    val all = JSONObject()
+    for (p in PREFS) {
+        val o = JSONObject()
+        for ((k, v) in getSharedPreferences(p, Context.MODE_PRIVATE).all) {
+            val type = when (v) { is Boolean -> "b"; is Int -> "i"; is Long -> "l"; is Float -> "f"; is String -> "s"; else -> "set" }
+            o.put(k, JSONArray().put(type).put(if (v is Set<*>) JSONArray(v.toList()) else v))
+        }
+        all.put(p, o)
+    }
+    out(SETTINGS).use { it.write(all.toString().toByteArray()) }
+    ZipOutputStream(out(MAPS)).use { zip ->
+        for (dir in listOf("dem", "tiles")) File(filesDir, dir).walk().filter { it.isFile && it.extension != "tmp" }.forEach { f ->
+            zip.putNextEntry(ZipEntry(f.relativeTo(filesDir).path))
+            f.inputStream().use { it.copyTo(zip) }
+            zip.closeEntry()
+        }
+    }
+}
+
+private fun MainActivity.restore() {
+    val tree = folder()!!
+    val settings = find(tree, SETTINGS) ?: throw Exception("no backup in this folder")
+    val all = JSONObject(contentResolver.openInputStream(settings)!!.use { String(it.readBytes()) })
+    for (p in PREFS) {
+        val o = all.optJSONObject(p) ?: continue
+        val e = getSharedPreferences(p, Context.MODE_PRIVATE).edit()
+        for (k in o.keys()) {
+            val a = o.getJSONArray(k)
+            when (a.getString(0)) {
+                "b" -> e.putBoolean(k, a.getBoolean(1))
+                "i" -> e.putInt(k, a.getInt(1))
+                "l" -> e.putLong(k, a.getLong(1))
+                "f" -> e.putFloat(k, a.getDouble(1).toFloat())
+                "s" -> e.putString(k, a.getString(1))
+                else -> a.getJSONArray(1).let { s -> e.putStringSet(k, (0 until s.length()).map { s.getString(it) }.toSet()) }
+            }
+        }
+        e.commit()
+    }
+    val maps = find(tree, MAPS) ?: return
+    ZipInputStream(contentResolver.openInputStream(maps)!!).use { zip ->
+        while (true) {
+            val entry = zip.nextEntry ?: break
+            val n = entry.name
+            if ((n.startsWith("dem/") || n.startsWith("tiles/")) && !n.contains("..")) {
+                val f = File(filesDir, n)
+                f.parentFile?.mkdirs()
+                f.outputStream().use { zip.copyTo(it) }
+            }
+        }
+    }
+}
+
+internal fun MainActivity.reportBug() {
+    val c = vbox()
+    c.addView(label("Say what you did, what you expected and what happened. Then pick how to send it."))
+    val e = input("What went wrong?", "", 0)
+    c.addView(e)
+    dialog("Report a bug", c, "Send", {
+        val crash = File(filesDir, "lastcrash.txt")
+        val text = "Coverage Planner " + packageManager.getPackageInfo(packageName, 0).versionName +
+            "\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n\n" + e.text +
+            (if (crash.exists()) "\n\nLast crash:\n" + crash.readText().take(3500) else "")
+        saveToFolder("bug-report-${System.currentTimeMillis()}.txt", text.toByteArray())
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, "Coverage Planner bug").putExtra(Intent.EXTRA_TEXT, text), "Send bug report"))
+    }, "Cancel")
+}
