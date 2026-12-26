@@ -9,6 +9,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan
+import kotlin.math.sinh
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.ln
@@ -16,6 +19,7 @@ import kotlin.math.tan
 
 /** Elevation from free AWS "Terrarium" terrain tiles, cached on disk so repeat areas work offline. */
 class Dem(ctx: Context) {
+    private val MIN_Z = 8
     val dir = File(ctx.filesDir, "dem").also { it.mkdirs() }
     val temp = File(ctx.cacheDir, "dem")
     private val mem = object : LinkedHashMap<Long, FloatArray>(160, 0.75f, true) {
@@ -40,8 +44,61 @@ class Dem(ctx: Context) {
     private fun browsed(z: Int, x: Int, y: Int) = File(temp, "${z}_${x}_$y.png")
     private fun fileOf(z: Int, x: Int, y: Int) = saved(z, x, y).let { if (it.exists()) it else browsed(z, x, y) }
 
-    /** Make sure the tile is on disk. */
+    // Parts of the source data are broken: nonsense heights, or whole patches offset by hundreds of metres.
+    private fun invalid(v: Float) = v < -500f || v > 9000f
+
+    // True when a tile has too many steps steeper than about 75 degrees to be real ground.
+    private fun broken(z: Int, y: Int, d: FloatArray): Boolean {
+        val n = (1 shl z).toDouble()
+        val lat = atan(sinh(PI * (1 - 2 * (y + 0.5) / n)))
+        val limit = maxOf(100.0, 3.7 * 40075016.0 * cos(lat) / (n * 256)).toFloat()
+        var steps = 0
+        for (j in 0 until 255) for (i in 0 until 255) {
+            val v = d[j * 256 + i]
+            if (invalid(v)) continue
+            for (w in floatArrayOf(d[j * 256 + i + 1], d[(j + 1) * 256 + i])) {
+                if (!invalid(w) && abs(v - w) > limit) steps++
+            }
+        }
+        return steps > 100
+    }
+
+    // Swaps bad data for the next coarser level, which is usually sound. Returns false if that level isn't available.
+    private fun repair(z: Int, x: Int, y: Int, d: FloatArray, net: Boolean): Boolean {
+        if (z <= MIN_Z) return true
+        val all = broken(z, y, d)
+        if (!all && d.none { invalid(it) }) return true
+        val p = tile(z - 1, x shr 1, y shr 1, net) ?: return false
+        for (j in 0 until 256) {
+            val v = ((y and 1) * 128 + (j + 0.5f) / 2 - 0.5f).coerceIn(0f, 255f)
+            val v0 = v.toInt()
+            val v1 = minOf(v0 + 1, 255)
+            for (i in 0 until 256) {
+                val k = j * 256 + i
+                if (!all && !invalid(d[k])) continue
+                val u = ((x and 1) * 128 + (i + 0.5f) / 2 - 0.5f).coerceIn(0f, 255f)
+                val u0 = u.toInt()
+                val u1 = minOf(u0 + 1, 255)
+                val top = p[v0 * 256 + u0] + (p[v0 * 256 + u1] - p[v0 * 256 + u0]) * (u - u0)
+                val bottom = p[v1 * 256 + u0] + (p[v1 * 256 + u1] - p[v1 * 256 + u0]) * (u - u0)
+                d[k] = top + (bottom - top) * (v - v0)
+            }
+        }
+        return true
+    }
+
+    /** Make sure the tile is on disk, plus the coarser one if this one needs repair. */
     fun ensure(z: Int, x: Int, y: Int, keep: Boolean = false): Boolean {
+        val had = fileOf(z, x, y).exists()
+        if (!fetch(z, x, y, keep)) return false
+        if (z > MIN_Z && (keep || !had)) {
+            val d = try { decode(fileOf(z, x, y).readBytes()) } catch (t: Throwable) { null }
+            if (d != null && (broken(z, y, d) || d.any { invalid(it) })) return ensure(z - 1, x shr 1, y shr 1, keep)
+        }
+        return true
+    }
+
+    private fun fetch(z: Int, x: Int, y: Int, keep: Boolean): Boolean {
         if (saved(z, x, y).exists()) return true
         val t = browsed(z, x, y)
         if (t.exists()) return !keep || keepCopy(t, saved(z, x, y))
@@ -86,7 +143,8 @@ class Dem(ctx: Context) {
             try { f.delete() } catch (t: Throwable) { }
             return null
         }
-        synchronized(mem) { mem[k] = data }
+        // if the coarser tile is missing, don't remember this one, so it gets another try later
+        if (repair(z, x, y, data, net)) synchronized(mem) { mem[k] = data }
         return data
     }
 
