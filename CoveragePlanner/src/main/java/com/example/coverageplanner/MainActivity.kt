@@ -319,6 +319,16 @@ class MainActivity : Activity() {
         profileHost.addView(routeView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         routeView.visibility = View.GONE
         root.addView(profileHost, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(130)))
+        // The graph panel stays short until there's something to show in it.
+        root.viewTreeObserver.addOnPreDrawListener {
+            val want = if (profile.res != null || routeView.visibility == View.VISIBLE) dp(130) else dp(44)
+            val lp = profileHost.layoutParams
+            if (lp.height != want) {
+                lp.height = want
+                profileHost.layoutParams = lp
+            }
+            true
+        }
         root.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 2f))
         val screen = FrameLayout(this)
         screen.addView(root)
