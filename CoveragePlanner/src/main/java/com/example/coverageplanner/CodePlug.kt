@@ -26,9 +26,12 @@ internal fun Context.profiles(): MutableList<Profile> = try {
 }
 
 private fun Context.saveProfiles(l: List<Profile>, active: String) {
+    val removed = profiles().map { it.name } - l.map { it.name }.toSet()
     val a = JSONArray()
     for (p in l) a.put(JSONObject().put("name", p.name).put("ch", JSONArray(p.channels.map { JSONArray().put(it.name).put(it.rx) })))
     plugPrefs().edit().putString("list", a.toString()).putString("active", active).apply()
+    savePlugs(l, removed)
+    autoSave()
 }
 
 internal fun Context.activeName(): String = plugPrefs().getString("active", "") ?: ""

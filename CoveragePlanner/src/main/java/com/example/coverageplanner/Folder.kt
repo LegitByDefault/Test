@@ -40,6 +40,37 @@ private fun Context.out(name: String): java.io.OutputStream {
     return contentResolver.openOutputStream(doc, "wt")!!
 }
 
+private val saver = java.util.concurrent.Executors.newSingleThreadExecutor()
+// Off while the folder holds a backup the user hasn't restored, so an empty new install can't overwrite it.
+private fun Context.autoOn() = folder() != null && folderPrefs().getBoolean("auto", true)
+
+internal fun Context.autoSave(maps: Boolean = false) {
+    if (!autoOn()) return
+    saver.execute {
+        try {
+            writeSettings()
+            if (maps) writeMaps()
+        } catch (t: Throwable) {
+            android.util.Log.w("CoveragePlanner", "folder save failed", t)
+        }
+    }
+}
+
+private fun plugFile(name: String) = name.replace(Regex("[\\\\/:*?\"<>|]"), "_") + ".csv"
+
+// One CSV per code plug profile, named after the profile. It can be imported again.
+internal fun Context.savePlugs(all: List<Profile>, removed: List<String>) {
+    if (!autoOn()) return
+    try {
+        for (n in removed) find(folder()!!, plugFile(n))?.let { DocumentsContract.deleteDocument(contentResolver, it) }
+    } catch (t: Throwable) {
+    }
+    for (p in all) {
+        val csv = "Name,Receive Frequency\n" + p.channels.joinToString("\n") { "\"" + it.name.replace("\"", "") + "\"," + "%.5f".format(java.util.Locale.US, it.rx) }
+        saveToFolder(plugFile(p.name), csv.toByteArray())
+    }
+}
+
 // Saves a file into the chosen folder, if there is one.
 internal fun Context.saveToFolder(name: String, bytes: ByteArray) {
     if (folder() == null) return
@@ -53,6 +84,13 @@ internal fun Context.saveToFolder(name: String, bytes: ByteArray) {
 internal fun MainActivity.folderChosen(uri: Uri) {
     contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
     folderPrefs().edit().putString("uri", uri.toString()).apply()
+    val old = find(uri, SETTINGS) != null
+    folderPrefs().edit().putBoolean("auto", !old).apply()
+    if (old) say("That folder has a backup. Tap Restore, or Back up now to replace it.")
+    else {
+        savePlugs(profiles(), emptyList())
+        autoSave(true)
+    }
     showFolder()
 }
 
@@ -62,7 +100,7 @@ internal fun MainActivity.showFolder() {
     val tree = folder()
     c.addView(label(if (tree == null) "No folder yet. Pick or make one, for example Documents/CoveragePlanner."
         else "Folder: " + DocumentsContract.getTreeDocumentId(tree).substringAfter(':') +
-            "\nBack up saves settings, markers, code plug profiles and offline maps. Imported code plug files are copied here too. Temporary maps are never saved."))
+            "\nSettings, markers, code plugs, exports and offline maps are saved here automatically. Temporary maps are never saved."))
     c.addView(button(if (tree == null) "Choose folder" else "Change folder") { choose() })
     if (tree != null) {
         c.addView(button("Back up now") { job("Backup") { backUp() } })
@@ -78,6 +116,7 @@ private fun MainActivity.job(what: String, work: () -> Unit) {
     Thread {
         try {
             work()
+            folderPrefs().edit().putBoolean("auto", true).apply()
             say("$what finished.")
             if (what == "Restore") runOnUiThread { loadChannels(); recreate() }
         } catch (t: Throwable) {
@@ -89,6 +128,13 @@ private fun MainActivity.job(what: String, work: () -> Unit) {
 }
 
 private fun MainActivity.backUp() {
+    folderPrefs().edit().putBoolean("auto", true).apply()
+    savePlugs(profiles(), emptyList())
+    writeSettings()
+    writeMaps()
+}
+
+private fun Context.writeSettings() {
     val all = JSONObject()
     for (p in PREFS) {
         val o = JSONObject()
@@ -99,6 +145,9 @@ private fun MainActivity.backUp() {
         all.put(p, o)
     }
     out(SETTINGS).use { it.write(all.toString().toByteArray()) }
+}
+
+private fun Context.writeMaps() {
     ZipOutputStream(out(MAPS)).use { zip ->
         for (dir in listOf("dem", "tiles")) File(filesDir, dir).walk().filter { it.isFile && it.extension != "tmp" }.forEach { f ->
             zip.putNextEntry(ZipEntry(f.relativeTo(filesDir).path))

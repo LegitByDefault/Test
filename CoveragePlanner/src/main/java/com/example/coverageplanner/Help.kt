@@ -55,7 +55,13 @@ TEAM POSITIONS
 TOOLS FOR LEARNING
 \u2022 A searchable glossary, a channel chart, and plain-language rules summaries, all in Help."""
 
-private const val HOWTO = """HOW-TO GUIDES
+private const val HOWTO = """FILES AND BACKUP
+Help, Files and backup: choose a folder. Settings, markers, code plugs, exports and offline maps are then saved there. After reinstalling, choose the same folder and tap Restore from folder.
+
+REPORT A BUG
+Help, Report a bug: describe the problem, then pick how to send it.
+
+HOW-TO GUIDES
 
 CAN TWO RADIOS TALK?
 1. Tap the map for A, then for B (or use GPS \u2192 A for your own spot).

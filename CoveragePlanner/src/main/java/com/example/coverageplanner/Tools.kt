@@ -341,6 +341,7 @@ internal fun MainActivity.exportGpx(share: Boolean) {
     try {
         val xml = Gpx.write(marks, types.associateBy { it.id }, route, reps)
         val name = "CoveragePlanner_" + SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date()) + ".gpx"
+        saveToFolder(name, xml.toByteArray())
         val v = ContentValues()
         v.put(MediaStore.Downloads.DISPLAY_NAME, name)
         v.put(MediaStore.Downloads.MIME_TYPE, "application/gpx+xml")

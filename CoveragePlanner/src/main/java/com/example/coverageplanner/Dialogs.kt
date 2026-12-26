@@ -523,6 +523,7 @@ internal fun MainActivity.showOffline() {
             failed += dem.prefetch(terrain, cancel, true) { dn, tt -> runOnUiThread { msg.text = "Terrain data $dn / $tt" } }
             if (sat.isNotEmpty() && !cancelDownload) failed += tiles.prefetch(Base.SATELLITE, sat, cancel) { dn, tt -> runOnUiThread { msg.text = "Satellite $dn / $tt" } }
             if (topo.isNotEmpty() && !cancelDownload) failed += tiles.prefetch(Base.TOPO, topo, cancel) { dn, tt -> runOnUiThread { msg.text = "Topo $dn / $tt" } }
+            autoSave(true)
             runOnUiThread {
                 pd.dismiss()
                 status.text = (if (cancelDownload) "Download cancelled. " else "Offline download finished. ") +
@@ -536,6 +537,7 @@ internal fun MainActivity.showOffline() {
             tiles.root.listFiles()?.forEach { it.deleteRecursively() }
             dem.temp.deleteRecursively()
             tiles.temp.deleteRecursively()
+            autoSave(true)
             Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show()
             upd()
         }

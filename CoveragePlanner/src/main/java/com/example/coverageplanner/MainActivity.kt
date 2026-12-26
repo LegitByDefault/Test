@@ -384,24 +384,33 @@ class MainActivity : Activity() {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.gravity = Gravity.CENTER
-        box.setBackgroundColor(Color.argb(170, 0, 0, 0))
+        box.setBackgroundColor(Color.argb(90, 0, 0, 0))
         box.isClickable = true
         box.visibility = View.GONE
         fun text(size: Float) = TextView(this).also {
             it.textSize = size
-            it.setTextColor(Color.WHITE)
+            it.setTextColor(Color.rgb(255, 152, 0))
             it.gravity = Gravity.CENTER
             it.setPadding(dp(24), dp(8), dp(24), dp(8))
         }
-        box.addView(android.widget.ProgressBar(this))
-        box.addView(text(20f).also { it.text = "Please wait..." })
+        val panel = LinearLayout(this)
+        panel.orientation = LinearLayout.VERTICAL
+        panel.gravity = Gravity.CENTER
+        panel.setPadding(dp(16), dp(16), dp(16), dp(16))
+        panel.background = android.graphics.drawable.GradientDrawable().also {
+            it.setColor(Color.argb(200, 20, 20, 24))
+            it.cornerRadius = dp(12).toFloat()
+        }
+        box.addView(panel, LinearLayout.LayoutParams(dp(280), ViewGroup.LayoutParams.WRAP_CONTENT))
+        panel.addView(android.widget.ProgressBar(this))
+        panel.addView(text(20f).also { it.text = "Please wait..." })
         val detail = text(14f)
-        box.addView(detail)
+        panel.addView(detail)
         val hide = Button(this)
         hide.text = "Hide"
         hide.isAllCaps = false
         hide.setOnClickListener { box.visibility = View.GONE }
-        box.addView(hide, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        panel.addView(hide, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         waitText = detail
         waitBox = box
         return box
@@ -616,6 +625,11 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         if (isFinishing) clearTempMaps()
         super.onDestroy()
+    }
+
+    override fun onStop() {
+        autoSave()
+        super.onStop()
     }
 
     override fun onPause() {
