@@ -261,12 +261,23 @@ class MainActivity : Activity() {
 
         val controls = LinearLayout(this)
         controls.orientation = LinearLayout.VERTICAL
+        fun heading(t: String) = controls.addView(TextView(this).also {
+            it.text = t
+            it.textSize = 13f
+            it.setTypeface(null, android.graphics.Typeface.BOLD)
+            it.setTextColor(Color.rgb(255, 152, 0))
+            it.setPadding(dp(8), dp(12), dp(8), dp(2))
+        })
+        heading("PATH")
         controls.addView(row(btnTarget, btnGps))
         controls.addView(row(btnPaste, btnCopyA, btnCopyB))
         controls.addView(row(btnEqA, btnEqB))
-        controls.addView(row(btnFreq, btnRadius))
-        controls.addView(row(btnCovMode))
-        controls.addView(row(btnAnalyze, btnCov))
+        controls.addView(row(btnFreq))
+        controls.addView(row(btnAnalyze))
+        heading("COVERAGE")
+        controls.addView(row(btnCovMode, btnRadius))
+        controls.addView(row(btnCov))
+        heading("MORE")
         controls.addView(row(btnTools, btnMarks, btnReps))
         controls.addView(row(btnOffline, btnSettings))
         controls.addView(row(btnHelp, btnReset))
