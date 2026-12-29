@@ -59,7 +59,7 @@ private const val HOWTO = """FILES AND BACKUP
 Help, Files and backup: choose a folder. Settings, markers, code plugs, exports and offline maps are then saved there. After reinstalling, choose the same folder and tap Restore from folder.
 
 REPORT A BUG
-Help, Report a bug: describe the problem, then pick how to send it.
+Help, Report a bug, Developer Contact: opens your email app, addressed to the developer with the app version filled in.
 
 HOW-TO GUIDES
 

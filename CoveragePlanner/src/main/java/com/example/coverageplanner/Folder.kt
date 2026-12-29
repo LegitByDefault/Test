@@ -193,16 +193,23 @@ private fun MainActivity.restore() {
 
 internal fun MainActivity.reportBug() {
     val c = vbox()
-    c.addView(label("Say what you did, what you expected and what happened. Then pick how to send it."))
-    val e = input("What went wrong?", "", 0)
-    c.addView(e)
-    dialog("Report a bug", c, "Send", {
-        val crash = File(filesDir, "lastcrash.txt")
-        val text = "Coverage Planner " + packageManager.getPackageInfo(packageName, 0).versionName +
-            "\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n\n" + e.text +
-            (if (crash.exists()) "\n\nLast crash:\n" + crash.readText().take(3500) else "")
-        saveToFolder("bug-report-${System.currentTimeMillis()}.txt", text.toByteArray())
-        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_SUBJECT, "Coverage Planner bug").putExtra(Intent.EXTRA_TEXT, text), "Send bug report"))
-    }, "Cancel")
+    c.addView(label("Found a problem? Email the developer. Say what you did, what you expected and what happened."))
+    c.addView(button("Developer Contact") { emailDeveloper() })
+    dialog("Report a bug", c, "Close")
+}
+
+private fun MainActivity.emailDeveloper() {
+    val info = packageManager.getPackageInfo(packageName, 0)
+    @Suppress("DEPRECATION")
+    val build = info.versionCode
+    val crash = File(filesDir, "lastcrash.txt")
+    val body = "\n\n\n---\nApp version ${info.versionName}\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}" +
+        (if (crash.exists()) "\nLast crash:\n" + crash.readText().take(1500) else "")
+    val to = "LegitByDefault@gmail.com"
+    val link = "mailto:$to?subject=" + Uri.encode("Bug Report Version $build") + "&body=" + Uri.encode(body)
+    try {
+        startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse(link)))
+    } catch (t: Throwable) {
+        Toast.makeText(this, "No email app found. Write to $to", Toast.LENGTH_LONG).show()
+    }
 }
