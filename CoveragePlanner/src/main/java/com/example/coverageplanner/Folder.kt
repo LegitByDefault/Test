@@ -194,6 +194,12 @@ private fun MainActivity.restore() {
 internal fun MainActivity.reportBug() {
     val c = vbox()
     c.addView(label("Found a problem? Email the developer. Say what you did, what you expected and what happened."))
+    val log = android.widget.CheckBox(this)
+    log.text = "Log Diagnostics"
+    log.isChecked = Diag.on(this)
+    log.setOnCheckedChangeListener { _, on -> Diag.set(this, on) }
+    c.addView(log)
+    c.addView(label("Records button taps and status messages, and goes into your email. Unticking clears it."))
     c.addView(button("Developer Contact") { emailDeveloper() })
     dialog("Report a bug", c, "Close")
 }
@@ -203,8 +209,10 @@ private fun MainActivity.emailDeveloper() {
     @Suppress("DEPRECATION")
     val build = info.versionCode
     val crash = File(filesDir, "lastcrash.txt")
+    val log = Diag.read(this).takeLast(4000)
     val body = "\n\n\n---\nApp version ${info.versionName}\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}" +
-        (if (crash.exists()) "\nLast crash:\n" + crash.readText().take(1500) else "")
+        (if (crash.exists() && Diag.on(this)) "\nLast crash:\n" + crash.readText().take(1500) else "") +
+        (if (log.isEmpty()) "" else "\n\nDiagnostic log:\n$log")
     val to = "LegitByDefault@gmail.com"
     val link = "mailto:$to?subject=" + Uri.encode("Bug Report Version $build") + "&body=" + Uri.encode(body)
     try {

@@ -112,8 +112,17 @@ class MainActivity : Activity() {
         b.textSize = 12f
         b.minHeight = 0
         b.minimumHeight = dp(40)
-        b.setOnClickListener { onClick() }
+        b.setOnClickListener {
+            Diag.add(this, "Tap: " + b.text)
+            onClick()
+        }
         return b
+    }
+
+    private fun bigArrows(s: String) = android.text.SpannableString(s).also {
+        for (i in s.indices) if (s[i] == '\u2192' || s[i] == '\u2194') {
+            it.setSpan(android.text.style.RelativeSizeSpan(1.8f), i, i + 1, 0)
+        }
     }
 
     private fun row(vararg v: Button): LinearLayout {
@@ -202,6 +211,11 @@ class MainActivity : Activity() {
         compass = CompassView(this)
         compass.visibility = if (store.compassOn) View.VISIBLE else View.GONE
         status = TextView(this)
+        status.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) = Diag.add(this@MainActivity, s.toString())
+        })
         status.textSize = 12f
         status.setPadding(dp(8), dp(4), dp(8), dp(4))
         status.text = "Tap the map to place A, then B. Pinch or use + / - to zoom, drag to pan. Tap Help for a quick guide."
@@ -228,9 +242,9 @@ class MainActivity : Activity() {
 
         btnTarget = btn { target = when (target) { 'A' -> 'B'; 'B' -> 'M'; 'M' -> 'R'; else -> 'A' }; refresh() }
         val btnGps = btn { locate { loc -> setPoint('A', loc.latitude, loc.longitude, true); status.text = "A set to your location." } }
-        btnGps.text = "GPS \u2192 A"
+        btnGps.text = bigArrows("GPS \u2192 A")
         val btnPaste = btn { pasteB() }
-        btnPaste.text = "Paste coords \u2192 B"
+        btnPaste.text = bigArrows("Paste coords \u2192 B")
         val btnCopyA = btn { copyPoint('A') }
         btnCopyA.text = "Copy A"
         val btnCopyB = btn { copyPoint('B') }
@@ -241,7 +255,7 @@ class MainActivity : Activity() {
         btnRadius = btn { showRadius() }
         btnCovMode = btn { showCoverageMode() }
         val btnAnalyze = btn { analyze() }
-        btnAnalyze.text = "Analyze path A\u2194B"
+        btnAnalyze.text = bigArrows("Analyze path A\u2194B")
         val btnCov = btn { coverage() }
         btnCov.text = "Run coverage"
         val btnTools = btn { showTools() }
