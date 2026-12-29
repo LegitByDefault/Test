@@ -106,7 +106,7 @@ internal fun MainActivity.showFolder() {
         c.addView(button("Back up now") { job("Backup") { backUp() } })
         c.addView(button("Restore from folder") { job("Restore") { restore() } })
     }
-    dialog("Files and backup", c, "Close")
+    dialog("Files & Backup", c, "Close")
 }
 
 private fun MainActivity.job(what: String, work: () -> Unit) {
@@ -193,15 +193,15 @@ private fun MainActivity.restore() {
 
 internal fun MainActivity.reportBug() {
     val c = vbox()
-    c.addView(label("Found a problem? Email the developer. Say what you did, what you expected and what happened."))
+    c.addView(label("Found a problem? Developer Contact starts a draft in your own email app. This app can't read your email or send anything. Nothing goes until you press Send."))
     val log = android.widget.CheckBox(this)
     log.text = "Log Diagnostics"
     log.isChecked = Diag.on(this)
     log.setOnCheckedChangeListener { _, on -> Diag.set(this, on) }
     c.addView(log)
-    c.addView(label("Records button taps and status messages, and goes into your email. Unticking clears it."))
+    c.addView(label("A short list of button taps and app messages, kept on this phone and added to the draft, where you can read or delete it. Unticking clears it."))
     c.addView(button("Developer Contact") { emailDeveloper() })
-    dialog("Report a bug", c, "Close")
+    dialog("Bug Report", c, "Close")
 }
 
 private fun MainActivity.emailDeveloper() {

@@ -1,0 +1,12 @@
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:alertDialogTheme">@style/Popup</item>
+    </style>
+    <!-- black, slightly see-through popups that blur the lit keys behind them -->
+    <style name="Popup" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/popup</item>
+        <item name="android:windowBlurBehindEnabled">true</item>
+        <item name="android:windowBlurBehindRadius">18dp</item>
+        <item name="android:backgroundDimAmount">0.25</item>
+    </style>
+</resources>

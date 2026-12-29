@@ -14,14 +14,12 @@ import android.widget.TextView
 
 private const val QUICK = """QUICK START
 
-1. Tap the \u25ce button on the map to center on you. The Map: button (top left) switches between Terrain (works anywhere), Satellite and Topo (US only).
-2. Tap the map to drop A, then tap again for B. The Tap sets: button chooses what a tap does: A, B, a marker, or a route point.
-3. Tap Analyze path A\u2194B. You get a side view of the ground between them and a verdict: likely works, marginal, or unlikely.
-4. Tap Run coverage to paint where a radio can be heard. Green is reliable, yellow is usable.
-5. Open Tools for more: Relay POS LX, route check, team link matrix, height what-if, trip info, GPX, team sharing, and position sharing over the radio.
-6. Settings holds units, receiver sensitivity, the tree and building allowance, your own radios, marker types, and offline maps.
-
-Colors everywhere mean the same thing: green = reliable, yellow = usable, red = no contact."""
+1. Tap \u25ce on the map to center on you. Map: (top left) switches Terrain, Satellite and Topo.
+2. SET: chooses what a map tap places: a point letter, MARKER or ROUTE. Tap the map for A, then B.
+3. GPS SET: puts the shown letter on your location. ENTER GPS lets you type or paste coordinates.
+4. Under PATH, tap your radio buttons (A:, B:) and CHANNEL.
+5. PATH ANALYSIS shows the ground between two points and a verdict.
+6. RUN COVERAGE MAP paints where a radio can be heard. Green is reliable, yellow is usable."""
 
 private const val FEATURES = """FEATURES
 
@@ -32,7 +30,7 @@ MAPS
 
 LINKS AND COVERAGE
 \u2022 Path analysis between two radios with a terrain profile, Fresnel zone, and the blocking ridge marked on the map.
-\u2022 Coverage maps from A, from B, two-way, or both. Free radius, with an Auto size based on the radio's horizon.
+\u2022 Points A to I, each with its own radio. Radio + adds a pair; hold one to turn it off. PATH ANALYSIS checks any two.\n\u2022 Import your radio's code plug as a renamable channel profile.\n\u2022 Coverage maps from A, from B, two-way, or both. Free radius, with an Auto size based on the radio's horizon.
 \u2022 Your radio's power, antenna height and gain are all adjustable. Presets include handheld, pack whip, manpacks, mobile, base and repeater, and you can add your own.
 \u2022 GMRS, MURS and 2 m amateur frequencies.
 
@@ -45,7 +43,7 @@ PLANNING TOOLS
 
 MARKERS AND DATA
 \u2022 Markers with colors and symbols (danger, water, camp, extraction and more). A marker can be a radio.
-\u2022 Paste coordinates from a text message: decimal, degrees and minutes, DMS, UTM, MGRS, and map links all work. Copy A or B back out the same way.
+\u2022 Paste coordinates from a text message: decimal, degrees and minutes, DMS, UTM, MGRS, and map links all work. COPY copies the point you last tapped or set.
 \u2022 Repeater library with CSV import, and GPX import and export for markers, repeaters and routes.
 
 TEAM POSITIONS
@@ -56,23 +54,23 @@ TOOLS FOR LEARNING
 \u2022 A searchable glossary, a channel chart, and plain-language rules summaries, all in Help."""
 
 private const val HOWTO = """FILES AND BACKUP
-Help, Files and backup: choose a folder. Settings, markers, code plugs, exports and offline maps are then saved there. After reinstalling, choose the same folder and tap Restore from folder.
+Help, Files & Backup: choose a folder. Settings, markers, code plugs, exports and offline maps are then saved there. After reinstalling, choose the same folder and tap Restore from folder.
 
 REPORT A BUG
-Help, Report a bug, Developer Contact: opens your email app, addressed to the developer with the app version filled in.
+Help, Bug Report, Developer Contact: starts a draft in your own email app. Nothing is sent until you press Send.
 
 HOW-TO GUIDES
 
 CAN TWO RADIOS TALK?
-1. Tap the map for A, then for B (or use GPS \u2192 A for your own spot).
-2. Tap the A: and B: buttons to pick each radio (power, antenna height, gain).
-3. Pick a channel or band with the Channel: button.
-4. Tap Analyze path. Read the verdict and margins. If a ridge blocks the path, a pulsing red ! appears on the map; tap it for options.
+1. Tap the map for A, then for B (or use GPS SET: for your own spot).
+2. Tap the A: and B: buttons to pick each radio. Radio + adds B and more.
+3. Pick a channel or band with the CHANNEL button.
+4. Tap PATH ANALYSIS. With more than two points, pick the pair. Read the verdict and margins. If a ridge blocks the path, a pulsing red ! appears on the map; tap it for options.
 
 WHERE CAN THIS RADIO BE HEARD?
-1. Set A (or B). Tap the Coverage: button and choose from A, from B, two-way, or both.
-2. Tap Radius: to choose Auto or a number.
-3. Tap Run coverage. Green is reliable, yellow is usable. Switch the map to Satellite to judge trees and buildings the model can't see.
+1. Set A (or B). Tap the COVERAGE button and choose from A, from B, two-way, or both.
+2. Tap RADIUS to choose Auto or a number.
+3. Tap RUN COVERAGE MAP. Green is reliable, yellow is usable. Switch the map to Satellite to judge trees and buildings the model can't see.
 
 HOW DO I FIX A BLOCKED LINK?
 1. Analyze the path, then tap Tools \u2192 Relay POS LX.
@@ -81,7 +79,7 @@ HOW DO I FIX A BLOCKED LINK?
 
 PLAN THE COMMS FOR A HIKE
 1. Set A where your base is (a vehicle, a camp, a repeater).
-2. Set Tap sets to route and tap along your path, or import a GPX.
+2. Set SET: to ROUTE and tap along your path, or import a GPX.
 3. Tools \u2192 Route comms check. The route turns green, yellow and red, and the strip shows where contact is lost.
 4. Tools \u2192 Trip info for distance, climb, walking time and daylight.
 
@@ -91,7 +89,7 @@ WORK WITH NO SIGNAL
 3. Tap Download. Terrain, profile and coverage then all work offline. GPS and the compass never need signal.
 
 MARKERS AND RADIOS ON THE MAP
-1. Set Tap sets to marker and tap the map. Name it and pick its type.
+1. Set SET: to MARKER and tap the map. Name it and pick its type.
 2. Tick "This marker is a radio" and choose its radio to include it in the team link matrix and what-if.
 3. Types, colors and symbols are in Settings \u2192 Marker types.
 
@@ -100,7 +98,7 @@ KEEP YOUR TEAM IN SIGHT
 \u2022 Without signal: Tools \u2192 Position sharing over the radio. Read Radio rules first.
 
 PASTE A LOCATION SOMEONE TEXTED YOU
-Copy their message, then tap Paste coords \u2192 B. If the app can't read it, it asks you to paste or type it.
+Copy their message, choose a letter with SET:, tap ENTER GPS, then PASTE and SET.
 
 MAKE THE ESTIMATES MATCH YOUR EXPERIENCE
 Settings has three dials: receiver sensitivity (lower hears weaker signals), the tree and building allowance (more in forest or town), and the margin counted as reliable. Test a real link, then nudge them until the app agrees."""
@@ -124,7 +122,7 @@ F8-F14: narrow, up to 0.5 W ERP.
 R550-R725: wide, up to 50 W. The frequency shown is what you receive. You transmit 5 MHz higher (R550: 467.5500). Each repeater sets its own tone, so check with its owner.
 
 YOUR OWN CODE PLUG
-Tap Channel:, then Code plugs, then Import file. Use an RT Systems file (tested with KG-935G Plus, FT-65R and RA89), or a CSV or tab-separated export from your programming software. Name the profile, for example by radio and state. Tap a profile there to use, rename or delete it. Profiles stay on this phone."""
+Tap CHANNEL, then Code plugs, then Import file. Use an RT Systems file (tested with KG-935G Plus, FT-65R and RA89), or a CSV or tab-separated export from your programming software. Name the profile, for example by radio and state. Tap a profile there to use, rename or delete it. Profiles stay on this phone."""
 
 private const val CHANNELS = """CHANNEL REFERENCE (US)
 
@@ -171,9 +169,9 @@ private fun MainActivity.page(title: String, text: String) {
 
 internal fun MainActivity.showHelp() {
     val items = arrayOf(
-        "Quick start", "Features overview", "How-to guides", "Glossary of radio terms (searchable)",
-        "Channel picker", "Channel reference (FRS, GMRS, MURS)", "Radio rules for position sharing", "How the estimates work",
-        "Files and backup", "Report a bug"
+        "Quick Start", "Features Overview", "How-To Guides", "Glossary of Radio Terminology (Searchable)",
+        "Channel Picker", "Channel Reference (FRS, GMRS, MURS)", "Radio Rules for Position Sharing", "How the Estimates Work",
+        "Files & Backup", "Bug Report"
     )
     AlertDialog.Builder(this).setTitle("Help").setItems(items) { _, i ->
         when (i) {

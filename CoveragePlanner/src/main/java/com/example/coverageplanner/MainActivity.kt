@@ -118,10 +118,19 @@ class MainActivity : Activity() {
         b.setTextColor(Color.rgb(204, 236, 255))
         b.setShadowLayer(dp(6).toFloat(), 0f, 0f, Color.rgb(64, 180, 255))
         b.setPadding(dp(4), dp(2), dp(4), dp(2))
-        b.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(52, 56, 62), Color.rgb(16, 17, 20))).also {
-            it.cornerRadius = dp(8).toFloat()
-            it.setStroke(dp(1), Color.rgb(90, 96, 104))
+        // two faint rings around each key read as its light reflecting off the black
+        fun plate(color: Int, radius: Int) = GradientDrawable().also {
+            it.setColor(color)
+            it.cornerRadius = dp(radius).toFloat()
         }
+        val face = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(52, 56, 62), Color.rgb(16, 17, 20)))
+        face.cornerRadius = dp(8).toFloat()
+        face.setStroke(dp(1), Color.rgb(96, 130, 156))
+        b.background = android.graphics.drawable.LayerDrawable(arrayOf(plate(Color.argb(16, 64, 180, 255), 12), plate(Color.argb(30, 64, 180, 255), 10), face)).also {
+            it.setLayerInset(1, dp(2), dp(2), dp(2), dp(2))
+            it.setLayerInset(2, dp(4), dp(4), dp(4), dp(4))
+        }
+        b.stateListAnimator = null
         b.setOnClickListener {
             Diag.add(this, "Tap: " + b.text)
             onClick()
@@ -138,7 +147,7 @@ class MainActivity : Activity() {
     internal fun row(vararg v: Button): LinearLayout {
         val r = LinearLayout(this)
         r.orientation = LinearLayout.HORIZONTAL
-        for (x in v) r.addView(x, LinearLayout.LayoutParams(0, dp(52), 1f).also { it.setMargins(dp(3), dp(3), dp(3), dp(3)) })
+        for (x in v) r.addView(x, LinearLayout.LayoutParams(0, dp(58), 1f))
         return r
     }
 
@@ -261,19 +270,19 @@ class MainActivity : Activity() {
         val btnCov = btn { coverage() }
         btnCov.text = "RUN COVERAGE MAP"
         val btnTools = btn { showTools() }
-        btnTools.text = "Tools"
+        btnTools.text = "TOOLS"
         val btnReps = btn { showRepeaters() }
-        btnReps.text = "Repeaters"
+        btnReps.text = "REPEATERS"
         val btnMarks = btn { showMarkerList() }
-        btnMarks.text = "Markers"
+        btnMarks.text = "MARKERS"
         val btnOffline = btn { showOffline() }
-        btnOffline.text = "Offline maps"
+        btnOffline.text = "OFFLINE MAPS"
         val btnSettings = btn { showSettings() }
-        btnSettings.text = "Settings"
+        btnSettings.text = "SETTINGS"
         val btnHelp = btn { showHelp() }
-        btnHelp.text = "Help"
+        btnHelp.text = "HELP"
         val btnReset = btn { showReset() }
-        btnReset.text = "Reset / clear"
+        btnReset.text = "RESET / CLEAR"
 
         val controls = LinearLayout(this)
         controls.orientation = LinearLayout.VERTICAL
@@ -358,6 +367,7 @@ class MainActivity : Activity() {
         val screen = FrameLayout(this)
         screen.addView(root)
         screen.addView(buildWaitBox())
+        root.setBackgroundColor(Color.BLACK)
         setContentView(screen)
         loadExtras()
         renderPath()
@@ -375,8 +385,8 @@ class MainActivity : Activity() {
 
     internal fun refresh() {
         renderPath()
-        btnRadius.text = "Radius: " + radiusLabel()
-        btnCovMode.text = "Coverage: " + COV_MODES[store.covMode].replace(" (two colors)", "")
+        btnRadius.text = "RADIUS: " + radiusLabel().uppercase()
+        btnCovMode.text = "COVERAGE: " + COV_MODES[store.covMode].replace(" (two colors)", "").uppercase()
         btnBase.text = "Map: " + map.base.label
         updateBearings()
     }
