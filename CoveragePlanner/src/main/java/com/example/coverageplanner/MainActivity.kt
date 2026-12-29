@@ -369,7 +369,7 @@ class MainActivity : Activity() {
         updateBearings()
     }
 
-    private fun pickChannel() {
+    internal fun pickChannel() {
         val generic = freqs.size - channels.size
         // channels first, other bands at the bottom
         val order = (generic until freqs.size) + (0 until generic)
@@ -685,7 +685,7 @@ class MainActivity : Activity() {
     }
 
     // ---------- path analysis ----------
-    private fun analyze() {
+    internal fun analyze() {
         val a = map.a
         val b = map.b
         if (a == null || b == null) {
