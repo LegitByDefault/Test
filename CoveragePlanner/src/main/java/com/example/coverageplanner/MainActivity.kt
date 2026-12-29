@@ -109,7 +109,19 @@ class MainActivity : Activity() {
         b.isAllCaps = false
         b.textSize = 12f
         b.minHeight = 0
-        b.minimumHeight = dp(40)
+        b.minimumHeight = dp(52)
+        // radio keys: dark face, glowing light blue lettering
+        b.textSize = 13f
+        b.maxLines = 2
+        b.gravity = Gravity.CENTER
+        b.setTypeface(null, android.graphics.Typeface.BOLD)
+        b.setTextColor(Color.rgb(204, 236, 255))
+        b.setShadowLayer(dp(6).toFloat(), 0f, 0f, Color.rgb(64, 180, 255))
+        b.setPadding(dp(4), dp(2), dp(4), dp(2))
+        b.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(52, 56, 62), Color.rgb(16, 17, 20))).also {
+            it.cornerRadius = dp(8).toFloat()
+            it.setStroke(dp(1), Color.rgb(90, 96, 104))
+        }
         b.setOnClickListener {
             Diag.add(this, "Tap: " + b.text)
             onClick()
@@ -126,7 +138,7 @@ class MainActivity : Activity() {
     internal fun row(vararg v: Button): LinearLayout {
         val r = LinearLayout(this)
         r.orientation = LinearLayout.HORIZONTAL
-        for (x in v) r.addView(x, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        for (x in v) r.addView(x, LinearLayout.LayoutParams(0, dp(52), 1f).also { it.setMargins(dp(3), dp(3), dp(3), dp(3)) })
         return r
     }
 
@@ -146,13 +158,13 @@ class MainActivity : Activity() {
         return b
     }
 
-    internal fun link(): Link {
-        val a = eq(store.eqA)
-        val b = eq(store.eqB)
+    internal fun link(c1: Char = 'A', c2: Char = 'B'): Link {
+        val a = eq(radioName(c1))
+        val b = eq(radioName(c2))
         return Link(
             freqs[store.fIdx].first,
-            ovHA?.let { Equip(a.name, a.powerW, it, a.gainDbi) } ?: a,
-            ovHB?.let { Equip(b.name, b.powerW, it, b.gainDbi) } ?: b,
+            ovHA?.takeIf { c1 == 'A' }?.let { Equip(a.name, a.powerW, it, a.gainDbi) } ?: a,
+            ovHB?.takeIf { c2 == 'B' }?.let { Equip(b.name, b.powerW, it, b.gainDbi) } ?: b,
             extraLossDb = store.clutter, sensDbm = store.sens, fadeDb = store.fade
         )
     }
@@ -685,16 +697,16 @@ class MainActivity : Activity() {
     }
 
     // ---------- path analysis ----------
-    internal fun analyze() {
-        val a = map.a
-        val b = map.b
+    internal fun analyze(c1: Char = 'A', c2: Char = 'B') {
+        val a = pointOf(c1)
+        val b = pointOf(c2)
         if (a == null || b == null) {
-            status.text = "Tap the map to set both A and B first."
+            status.text = "Set both $c1 and $c2 first."
             return
         }
         if (busy) return stillWorking()
         busy = true
-        val link = link()
+        val link = link(c1, c2)
         Thread {
             try {
                 val dTot = Geo.dist(a[0], a[1], b[0], b[1])
@@ -713,7 +725,8 @@ class MainActivity : Activity() {
                     if (e.isNaN()) 0.0 else e
                 }
                 val res = Prop.analyze(link, a[0], a[1], b[0], b[1], elev)
-                val txt = summary(res, link) + if (failed > 0) "\nWarning: $failed terrain tiles are missing (counted as sea level). Connect once, or download this area in Offline maps." else ""
+                val named = summary(res, link).replace("A\u2192B", "$c1\u2192$c2").replace("B\u2192A", "$c2\u2192$c1")
+                val txt = named + if (failed > 0) "\nWarning: $failed terrain tiles are missing (counted as sea level). Connect once, or download this area in Offline maps." else ""
                 runOnUiThread {
                     profile.res = res
                     showProfileView()

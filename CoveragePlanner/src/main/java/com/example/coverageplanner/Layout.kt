@@ -15,6 +15,27 @@ private fun MainActivity.off(c: Char) = lp().getBoolean("off$c", false)
 private fun letters(row: Int) = listOf('B' + 2 * row, 'C' + 2 * row)
 private fun MainActivity.shown() = (0 until lp().getInt("rows", 0)).filter { r -> letters(r).any { !off(it) } }
 
+internal fun MainActivity.radioName(c: Char) = when (c) {
+    'A' -> store.eqA
+    'B' -> store.eqB
+    else -> lp().getString("radio$c", null) ?: store.eqB
+}
+
+// With only A and B set it just runs. With more points set, ask which pair.
+private fun MainActivity.choosePath() {
+    val set = ('A'..'I').filter { pointOf(it) != null && (it <= 'B' || !off(it)) }
+    if (set.none { it > 'B' }) {
+        analyze()
+        return
+    }
+    val pairs = set.flatMapIndexed { i, x -> set.drop(i + 1).map { x to it } }
+    AlertDialog.Builder(this)
+        .setTitle("Check which path?")
+        .setItems(pairs.map { "${it.first} \u2194 ${it.second}" }.toTypedArray()) { _, n -> analyze(pairs[n].first, pairs[n].second) }
+        .setNegativeButton("Cancel", null)
+        .show()
+}
+
 internal fun MainActivity.pointOf(c: Char) = when (c) { 'A' -> map.a; 'B' -> map.b; else -> map.extra[c] }
 
 private fun MainActivity.saveExtras() {
@@ -128,7 +149,7 @@ internal fun MainActivity.renderPath() {
     for (r in shown()) pathBox.addView(row(radioButton(letters(r)[0]), radioButton(letters(r)[1])))
     val channel = btn { pickChannel() }
     channel.text = "CHANNEL: " + freqs[store.fIdx].second
-    val path = btn { analyze() }
+    val path = btn { choosePath() }
     path.text = "PATH ANALYSIS"
     pathBox.addView(row(channel, path))
 }
