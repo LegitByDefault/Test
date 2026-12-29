@@ -14,7 +14,7 @@ import android.widget.TextView
 
 private const val QUICK = """QUICK START
 
-1. Tap \u25ce on the map to center on you. Map: (top left) switches Terrain, Satellite and Topo.
+1. GPS SET: puts a point on your location and centers there. Map: (top left) switches Terrain, Satellite and Topo.
 2. SET: chooses what a map tap places: a point letter, MARKER or ROUTE. Tap the map for A, then B.
 3. GPS SET: puts the shown letter on your location. ENTER GPS lets you type or paste coordinates.
 4. Under PATH, tap your radio buttons (A:, B:) and CHANNEL.
@@ -25,7 +25,7 @@ private const val FEATURES = """FEATURES
 
 MAPS
 \u2022 Shaded-relief terrain worldwide, plus satellite and topo maps for the US.
-\u2022 Pinch to zoom, + and - buttons, a center-on-me button, and a compass strip you can hide.
+\u2022 Pinch to zoom, + and - buttons, and a compass strip you can hide.
 \u2022 Offline maps: download an area once and everything works with no signal.
 
 LINKS AND COVERAGE

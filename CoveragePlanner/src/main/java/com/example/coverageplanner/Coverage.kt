@@ -77,9 +77,13 @@ internal fun MainActivity.showCoverageMode() {
 }
 
 internal fun MainActivity.showRadius() {
-    val names = arrayOf("Auto (sized to the radio's horizon, up to 150 km)", "5 km", "10 km", "25 km", "50 km", "100 km", "150 km", "250 km", "Custom...")
-    val vals = doubleArrayOf(0.0, 5.0, 10.0, 25.0, 50.0, 100.0, 150.0, 250.0)
-    val cur = vals.indexOfFirst { it == store.radiusKm }.let { if (it < 0) 8 else it }
+    val mi = store.units != 0
+    val unit = if (mi) "mi" else "km"
+    val steps = if (mi) listOf(3, 5, 15, 30, 60, 100, 150) else listOf(5, 10, 25, 50, 100, 150, 250)
+    val names = (listOf("Auto (sized to the radio's horizon, up to ${if (mi) "90 mi" else "150 km"})") + steps.map { "$it $unit" } + "Custom...").toTypedArray()
+    // the setting is stored in kilometers whichever units are shown
+    val vals = (listOf(0.0) + steps.map { if (mi) it * 1.609344 else it.toDouble() }).toDoubleArray()
+    val cur = vals.indexOfFirst { Math.abs(it - store.radiusKm) < 0.01 }.let { if (it < 0) 8 else it }
     AlertDialog.Builder(this).setTitle("Coverage radius").setSingleChoiceItems(names, cur) { d, i ->
         d.dismiss()
         if (i < vals.size) {
@@ -89,7 +93,7 @@ internal fun MainActivity.showRadius() {
             val e = EditText(this)
             e.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             e.hint = if (store.units == 0) "kilometers" else "miles"
-            AlertDialog.Builder(this).setTitle("Custom radius").setMessage("Any distance up to about 400. Big circles take longer and use coarser terrain.").setView(e)
+            AlertDialog.Builder(this).setTitle("Custom radius").setMessage("Any distance up to about ${if (mi) "250 mi" else "400 km"}. Big circles take longer and use coarser terrain.").setView(e)
                 .setPositiveButton("OK") { _, _ ->
                     val v = e.text.toString().toDoubleOrNull()
                     if (v != null && v > 0) {

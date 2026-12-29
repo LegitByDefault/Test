@@ -590,9 +590,9 @@ class ProfileView(ctx: Context) : View(ctx) {
         txt.textAlign = Paint.Align.LEFT
         c.drawText("A", padL + 4, height - 6f, txt)
         txt.textAlign = Paint.Align.RIGHT
-        c.drawText("B  %.1f km".format(r.distM / 1000), width - 8f, height - 6f, txt)
+        c.drawText((if (imperialUnits) "B  %.1f mi".format(r.distM / 1609.344) else "B  %.1f km".format(r.distM / 1000)), width - 8f, height - 6f, txt)
         txt.textAlign = Paint.Align.LEFT
-        c.drawText("%.0f m".format(hi), padL + 4, padT + txt.textSize, txt)
+        c.drawText((if (imperialUnits) "%.0f ft".format(hi * 3.28084) else "%.0f m".format(hi)), padL + 4, padT + txt.textSize, txt)
     }
 }
 
@@ -703,7 +703,7 @@ class RouteView(ctx: Context) : View(ctx) {
         if (r == null) {
             p.color = Color.LTGRAY
             p.textAlign = Paint.Align.CENTER
-            c.drawText("Set Tap sets: route, tap your path, then Tools > Route comms check", width / 2f, height / 2f, p)
+            c.drawText("Set SET: to ROUTE, tap your path, then Tools > Route comms check", width / 2f, height / 2f, p)
             return
         }
         val n = r.e.size
@@ -729,7 +729,7 @@ class RouteView(ctx: Context) : View(ctx) {
         c.drawText(info, 6f, padT - 4f, p)
         c.drawText("start", 6f, height - 6f, p)
         p.textAlign = Paint.Align.RIGHT
-        c.drawText("%.1f km".format(r.total / 1000), width - 6f, height - 6f, p)
+        c.drawText((if (imperialUnits) "%.1f mi".format(r.total / 1609.344) else "%.1f km".format(r.total / 1000)), width - 6f, height - 6f, p)
     }
 }
 
@@ -740,4 +740,44 @@ fun ageText(ms: Long): String {
         sec < 3600 -> "${(sec + 30) / 60} min ago"
         else -> "${sec / 3600} h ago"
     }
+}
+
+// Set from Settings so the graphs use the same units as everything else.
+internal var imperialUnits = false
+
+// The N key's face: a small compass dial that doesn't move.
+internal class CompassDial(private val d: Float) : android.graphics.drawable.Drawable() {
+    override fun draw(c: Canvas) {
+        val x = bounds.exactCenterX()
+        val y = bounds.exactCenterY()
+        val r = minOf(bounds.width(), bounds.height()) / 2f - d
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = Color.argb(220, 20, 20, 28)
+        c.drawCircle(x, y, r, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1.5f * d
+        p.color = Color.LTGRAY
+        c.drawCircle(x, y, r, p)
+        for (i in 0 until 16) {
+            c.save()
+            c.rotate(i * 22.5f, x, y)
+            c.drawLine(x, y - r, x, y - r + (if (i % 4 == 0) 6 else 3) * d, p)
+            c.restore()
+        }
+        p.style = Paint.Style.FILL
+        for ((color, dir) in listOf(Color.RED to -1f, Color.GRAY to 1f)) {
+            p.color = color
+            val needle = android.graphics.Path()
+            needle.moveTo(x, y + dir * (r - 5 * d))
+            needle.lineTo(x - 4 * d, y + dir * 9 * d)
+            needle.lineTo(x + 4 * d, y + dir * 9 * d)
+            needle.close()
+            c.drawPath(needle, p)
+        }
+    }
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(f: android.graphics.ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }

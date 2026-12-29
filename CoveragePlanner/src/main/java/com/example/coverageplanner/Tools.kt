@@ -50,22 +50,26 @@ private fun hm(h: Double): String {
 
 // ---------- menu ----------
 internal fun MainActivity.showTools() {
-    val items = arrayOf(
-        "Route comms check (A = base, plus a drawn route)",
-        "Route: undo last point",
-        "Route: clear",
-        "Relay POS LX (relay position locator for A and B)",
-        "Team link matrix (who can reach whom)",
-        "Antenna height what-if",
-        "Trip info: daylight and route numbers",
-        "Export GPX (markers, repeaters, route)",
-        "Share GPX",
-        "Import GPX",
-        "Team sharing (live positions over the internet)",
-        "Position sharing over the radio (GMRS / MURS / ham)",
-        "Radio rules for sharing positions over the air"
+    // position in this list is the action number used below
+    val items = listOf(
+        "Route comms check" to "Where along your route you can reach A",
+        "Undo last route point" to "",
+        "Clear route" to "",
+        "Relay POS LX" to "Find a spot for a relay between A and B",
+        "Team link matrix" to "Who can reach whom",
+        "Antenna height what-if" to "See what a higher antenna changes",
+        "Trip info" to "Daylight and route numbers",
+        "Export GPX" to "Save markers, repeaters and route",
+        "Share GPX" to "Send them to someone",
+        "Import GPX" to "Load a GPX file",
+        "Team sharing" to "Live positions over the internet",
+        "Position sharing over the radio" to "GMRS, MURS or ham, no signal needed",
+        "Radio rules" to "Read before sharing over the air"
     )
-    AlertDialog.Builder(this).setTitle("Tools").setItems(items) { _, i ->
+    val heads = mapOf(0 to "ROUTE", 3 to "LINKS", 6 to "TRIP AND FILES", 10 to "TEAM")
+    val c = vbox()
+    var menu: AlertDialog? = null
+    fun run(i: Int) {
         when (i) {
             0 -> routeCheck()
             1 -> {
@@ -89,7 +93,29 @@ internal fun MainActivity.showTools() {
             11 -> showBeacon()
             else -> showRules()
         }
-    }.show()
+    }
+    for ((i, item) in items.withIndex()) {
+        heads[i]?.let { h ->
+            c.addView(label(h, 13f).also {
+                it.setTextColor(android.graphics.Color.rgb(255, 152, 0))
+                it.setPadding(px(20), px(14), px(20), px(2))
+            })
+        }
+        val t = android.text.SpannableString(if (item.second.isEmpty()) item.first else item.first + "\n" + item.second)
+        if (item.second.isNotEmpty()) {
+            t.setSpan(android.text.style.RelativeSizeSpan(0.8f), item.first.length, t.length, 0)
+            t.setSpan(android.text.style.ForegroundColorSpan(android.graphics.Color.LTGRAY), item.first.length, t.length, 0)
+        }
+        val row = label("", 16f)
+        row.text = t
+        row.setPadding(px(20), px(10), px(20), px(10))
+        row.setOnClickListener {
+            menu?.dismiss()
+            run(i)
+        }
+        c.addView(row)
+    }
+    menu = dialog("Tools", c, "Close")
 }
 
 internal fun MainActivity.routeChanged() {
@@ -107,7 +133,7 @@ internal fun MainActivity.routeCheck() {
         return
     }
     if (route.size < 2) {
-        status.text = "Draw a route first: set Tap sets to route and tap along the path, or import a GPX."
+        status.text = "Draw a route first: set SET: to ROUTE and tap along the path, or import a GPX."
         return
     }
     if (busy) return stillWorking()
@@ -299,7 +325,7 @@ internal fun MainActivity.tripInfo() {
     if (s.note.isNotEmpty()) sb.append(s.note + "\n")
     val lastLight = s.dusk ?: s.set
     if (route.size < 2) {
-        sb.append("\nDraw a route (Tap sets: route) to add distance, climb and walking time.")
+        sb.append("\nDraw a route (SET: ROUTE) to add distance, climb and walking time.")
         dialog("Trip info", vbox().also { it.addView(label(sb.toString())) }, "Close")
         return
     }

@@ -317,12 +317,11 @@ class MainActivity : Activity() {
         fun lp() = LinearLayout.LayoutParams(s, s).also { it.topMargin = dp(6) }
         side.addView(fab("+") { map.zoomBy(1.0) }, lp())
         side.addView(fab("\u2212") { map.zoomBy(-1.0) }, lp())
-        side.addView(fab("\u25ce") { locate { loc -> map.centerOn(loc.latitude, loc.longitude, max(map.zoom, 13.0)) } }, lp())
         side.addView(fab("N") {
             store.compassOn = !store.compassOn
             compass.visibility = if (store.compassOn) View.VISIBLE else View.GONE
             if (store.compassOn) startCompass() else stopCompass()
-        }, lp())
+        }.also { it.background = CompassDial(resources.displayMetrics.density) }, lp())
         frame.addView(side, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL).also { it.rightMargin = dp(8) })
         btnBase = Button(this)
         btnBase.isAllCaps = false
@@ -384,6 +383,7 @@ class MainActivity : Activity() {
     }
 
     internal fun refresh() {
+        imperialUnits = store.units != 0
         renderPath()
         btnRadius.text = "RADIUS: " + radiusLabel().uppercase()
         btnCovMode.text = "COVERAGE: " + COV_MODES[store.covMode].replace(" (two colors)", "").uppercase()

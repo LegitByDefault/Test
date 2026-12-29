@@ -81,7 +81,7 @@ internal fun MainActivity.showSettings() {
         bNorth.text = "Compass north: " + if (store.trueNorth) "True" else "Magnetic"
         bFmt.text = "Coordinates: " + Coords.formatNames[store.coordFmt]
     }
-    bUnits.setOnClickListener { store.units = 1 - store.units; upd() }
+    bUnits.setOnClickListener { store.units = 1 - store.units; upd(); refresh() }
     bNorth.setOnClickListener { store.trueNorth = !store.trueNorth; upd() }
     bFmt.setOnClickListener { store.coordFmt = (store.coordFmt + 1) % Coords.formatNames.size; upd() }
     upd()
@@ -490,7 +490,7 @@ internal fun MainActivity.showOffline() {
 
     lateinit var bGo: Button
     fun upd() {
-        bArea.text = "Area: " + if (areaMode == 0) "what's on screen now" else "circle around A (${if (store.radiusKm > 0) radiusLabel() else "25 km"} + 2 km)"
+        bArea.text = "Area: " + if (areaMode == 0) "what's on screen now" else "circle around A (${if (store.radiusKm > 0) radiusLabel() else fd(25000.0)} + 2 km)"
         bZ.text = "Imagery detail: up to zoom $maxZ  " + when (maxZ) { 12 -> "(coarse)"; 13 -> "(medium)"; 14 -> "(good)"; else -> "(fine, big)" }
         val t = totals()
         val total = t[0] + t[1] + t[2]

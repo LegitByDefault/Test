@@ -107,6 +107,7 @@ private fun MainActivity.enterGps(c: Char) {
         }
     })
     e.setOnTouchListener { _, ev -> taps.onTouchEvent(ev); false }
+    box.addView(label("Accepted:\n61.2181, -149.9003\n61.2181N 149.9003W\n61\u00b013'05\"N 149\u00b054'01\"W\n61 13.086 N 149 54.018 W\n6V 344247 6790537 (UTM)\n06VUN4424790536 (MGRS)\nGoogle / Apple / OSM map links", 13f))
     box.addView(e)
     box.addView(button("PASTE") {
         val clip = getSystemService(ClipboardManager::class.java).primaryClip
