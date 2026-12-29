@@ -16,7 +16,7 @@ import java.util.zip.ZipOutputStream
 // A folder the user picks. It survives uninstalling the app.
 private const val SETTINGS = "settings.json"
 private const val MAPS = "offline-maps.zip"
-private val PREFS = listOf("planner", "codeplugs")
+private val PREFS = listOf("planner", "codeplugs", "layout")
 
 private fun Context.folderPrefs() = getSharedPreferences("folder", Context.MODE_PRIVATE)
 private fun Context.folder(): Uri? = folderPrefs().getString("uri", null)?.let { Uri.parse(it) }

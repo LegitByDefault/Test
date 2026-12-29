@@ -44,10 +44,6 @@ class MainActivity : Activity() {
     internal lateinit var profile: ProfileView
     internal lateinit var compass: CompassView
     internal lateinit var status: TextView
-    private lateinit var btnTarget: Button
-    private lateinit var btnEqA: Button
-    private lateinit var btnEqB: Button
-    private lateinit var btnFreq: Button
     private lateinit var btnRadius: Button
     private lateinit var btnCovMode: Button
     private lateinit var btnBase: Button
@@ -74,6 +70,8 @@ class MainActivity : Activity() {
     internal var target = 'A'
     private var waitBox: View? = null
     private var waitText: TextView? = null
+    internal var picked = 'A'
+    internal lateinit var pathBox: LinearLayout
     internal var busy = false
         set(v) {
             field = v
@@ -106,7 +104,7 @@ class MainActivity : Activity() {
     internal fun equips(): List<Equip> = builtin + store.customs().map { Equip(it.name, it.power, it.height, it.gain) }
     internal fun eq(name: String): Equip = equips().firstOrNull { it.name == name } ?: builtin[0]
 
-    private fun btn(onClick: () -> Unit): Button {
+    internal fun btn(onClick: () -> Unit): Button {
         val b = Button(this)
         b.isAllCaps = false
         b.textSize = 12f
@@ -125,7 +123,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun row(vararg v: Button): LinearLayout {
+    internal fun row(vararg v: Button): LinearLayout {
         val r = LinearLayout(this)
         r.orientation = LinearLayout.HORIZONTAL
         for (x in v) r.addView(x, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -227,6 +225,7 @@ class MainActivity : Activity() {
                     if (map.b == null) target = 'B'
                 }
                 'B' -> map.b = doubleArrayOf(lat, lon)
+                in 'C'..'I' -> setExtra(target, lat, lon)
                 'R' -> {
                     route.add(doubleArrayOf(lat, lon))
                     store.saveRoute(route)
@@ -234,30 +233,21 @@ class MainActivity : Activity() {
                 }
                 else -> showMarkerEditor(null, lat, lon)
             }
+            if (target != 'M' && target != 'R') picked = target
             pointsChanged()
+            renderPath()
         }
         map.onPick = { kind, m ->
-            if (kind != null) showPointDialog(kind) else if (m != null) showMarkerEditor(m, m.lat, m.lon)
+            if (kind != null) {
+                picked = kind[0]
+                if (kind[0] <= 'B') showPointDialog(kind) else Toast.makeText(this, "Point $kind selected. COPY copies it.", Toast.LENGTH_SHORT).show()
+            } else if (m != null) showMarkerEditor(m, m.lat, m.lon)
         }
 
-        btnTarget = btn { target = when (target) { 'A' -> 'B'; 'B' -> 'M'; 'M' -> 'R'; else -> 'A' }; refresh() }
-        val btnGps = btn { locate { loc -> setPoint('A', loc.latitude, loc.longitude, true); status.text = "A set to your location." } }
-        btnGps.text = bigArrows("GPS \u2192 A")
-        val btnPaste = btn { pasteB() }
-        btnPaste.text = bigArrows("Paste coords \u2192 B")
-        val btnCopyA = btn { copyPoint('A') }
-        btnCopyA.text = "Copy A"
-        val btnCopyB = btn { copyPoint('B') }
-        btnCopyB.text = "Copy B"
-        btnEqA = btn { cycleEq(true) }
-        btnEqB = btn { cycleEq(false) }
-        btnFreq = btn { pickChannel() }
         btnRadius = btn { showRadius() }
         btnCovMode = btn { showCoverageMode() }
-        val btnAnalyze = btn { analyze() }
-        btnAnalyze.text = bigArrows("Analyze path A\u2194B")
         val btnCov = btn { coverage() }
-        btnCov.text = "Run coverage"
+        btnCov.text = "RUN COVERAGE MAP"
         val btnTools = btn { showTools() }
         btnTools.text = "Tools"
         val btnReps = btn { showRepeaters() }
@@ -283,11 +273,9 @@ class MainActivity : Activity() {
             it.setPadding(dp(8), dp(12), dp(8), dp(2))
         })
         heading("PATH")
-        controls.addView(row(btnTarget, btnGps))
-        controls.addView(row(btnPaste, btnCopyA, btnCopyB))
-        controls.addView(row(btnEqA, btnEqB))
-        controls.addView(row(btnFreq))
-        controls.addView(row(btnAnalyze))
+        pathBox = LinearLayout(this)
+        pathBox.orientation = LinearLayout.VERTICAL
+        controls.addView(pathBox)
         heading("COVERAGE")
         controls.addView(row(btnCovMode, btnRadius))
         controls.addView(row(btnCov))
@@ -359,11 +347,13 @@ class MainActivity : Activity() {
         screen.addView(root)
         screen.addView(buildWaitBox())
         setContentView(screen)
+        loadExtras()
+        renderPath()
         refresh()
         root.post { showLastCrash() }
     }
 
-    private fun cycleEq(a: Boolean) {
+    internal fun cycleEq(a: Boolean) {
         val names = equips().map { it.name }
         val cur = if (a) store.eqA else store.eqB
         val next = names[(names.indexOf(cur) + 1) % names.size]
@@ -372,10 +362,7 @@ class MainActivity : Activity() {
     }
 
     internal fun refresh() {
-        btnTarget.text = "Tap sets: " + when (target) { 'A' -> "A"; 'B' -> "B"; 'M' -> "marker"; else -> "route" }
-        btnEqA.text = "A: " + eq(store.eqA).name
-        btnEqB.text = "B: " + eq(store.eqB).name
-        btnFreq.text = "Channel: " + freqs[store.fIdx].second
+        renderPath()
         btnRadius.text = "Radius: " + radiusLabel()
         btnCovMode.text = "Coverage: " + COV_MODES[store.covMode].replace(" (two colors)", "")
         btnBase.text = "Map: " + map.base.label
@@ -495,7 +482,9 @@ class MainActivity : Activity() {
     }
 
     internal fun setPoint(which: Char, lat: Double, lon: Double, center: Boolean) {
-        if (which == 'A') {
+        picked = which
+        if (which > 'B') setExtra(which, lat, lon)
+        else if (which == 'A') {
             map.a = doubleArrayOf(lat, lon)
             if (map.b == null) target = 'B'
         } else {
@@ -503,6 +492,7 @@ class MainActivity : Activity() {
         }
         if (center) map.centerOn(lat, lon, max(map.zoom, 11.0))
         pointsChanged()
+        renderPath()
     }
 
     // ---------- clipboard ----------
@@ -519,7 +509,7 @@ class MainActivity : Activity() {
     }
 
     internal fun copyPoint(which: Char, share: Boolean = true) {
-        val p = if (which == 'A') map.a else map.b
+        val p = pointOf(which)
         if (p == null) {
             Toast.makeText(this, "Point $which isn't set", Toast.LENGTH_SHORT).show()
             return
@@ -690,6 +680,7 @@ class MainActivity : Activity() {
         map.a = null
         map.b = null
         target = 'A'
+        clearExtras()
         pointsChanged()
     }
 

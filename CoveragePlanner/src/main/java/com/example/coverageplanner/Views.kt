@@ -74,6 +74,7 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
     var fadeDb = 10.0
     var onPickRep: ((Rep) -> Unit)? = null
     var members: List<Member> = emptyList()
+    val extra = sortedMapOf<Char, DoubleArray>()
     var me: DoubleArray? = null
         set(v) {
             field = v
@@ -362,6 +363,16 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
             c.drawRoundRect(x - w / 2 - 6, y + 25, x + w / 2 + 6, y + 25 + label.textSize + 6, 8f, 8f, labelBg)
             c.drawText(nm, x, y + 25 + label.textSize, label)
         }
+        for ((ch, pt) in extra) {
+            val d = resources.displayMetrics.density
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            paint.color = Color.rgb(123, 31, 162)
+            c.drawCircle(sx(pt[1]), sy(pt[0]), 11 * d, paint)
+            paint.color = Color.WHITE
+            paint.textSize = 13 * d
+            paint.textAlign = Paint.Align.CENTER
+            c.drawText(ch.toString(), sx(pt[1]), sy(pt[0]) + 5 * d, paint)
+        }
         me?.let { drawMe(c, sx(it[1]), sy(it[0])) }
         blocker?.let {
             val bx = sx(it[1])
@@ -475,6 +486,7 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
                 }
             }
             a?.let { if (Math.hypot((sx(it[1]) - e.x).toDouble(), (sy(it[0]) - e.y).toDouble()) < reach) { onPick?.invoke("A", null); return true } }
+            for ((ch, pt) in extra) if (Math.hypot((sx(pt[1]) - e.x).toDouble(), (sy(pt[0]) - e.y).toDouble()) < reach) { onPick?.invoke(ch.toString(), null); return true }
             b?.let { if (Math.hypot((sx(it[1]) - e.x).toDouble(), (sy(it[0]) - e.y).toDouble()) < reach) { onPick?.invoke("B", null); return true } }
             for (r in reps) {
                 if (Math.hypot((sx(r.lon) - e.x).toDouble(), (sy(r.lat) - e.y).toDouble()) < reach) {
