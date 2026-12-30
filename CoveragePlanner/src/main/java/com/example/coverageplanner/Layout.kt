@@ -201,5 +201,10 @@ internal fun MainActivity.allLinks(): List<LinkLine> {
         val r = Prop.analyze(link(c1, c2), p[0], p[1], q[0], q[1]) { la, lo -> dem.elev(la, lo, z).let { if (it.isNaN()) 0.0 else it } }
         out.add(LinkLine(p[0], p[1], q[0], q[1], minOf(r.marginAB, r.marginBA)))
     }
-    return out
+    // "me" is the first spot: A, or my own position
+    if (spots.firstOrNull()?.first != 'A') return out
+    val me = spots[0].second
+    fun mine(l: LinkLine) = (l.la1 == me[0] && l.lo1 == me[1])
+    val reached = out.filter { mine(it) && it.margin >= 0 }.map { it.la2 to it.lo2 }.toSet() + (me[0] to me[1])
+    return out.map { LinkLine(it.la1, it.lo1, it.la2, it.lo2, it.margin, (it.la1 to it.lo1) !in reached || (it.la2 to it.lo2) !in reached) }
 }

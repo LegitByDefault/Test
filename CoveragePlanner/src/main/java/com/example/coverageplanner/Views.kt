@@ -43,7 +43,7 @@ fun latOf(wy: Double, z: Double): Double {
 }
 
 class Ov(val bmp: Bitmap, val x: Double, val y: Double, val z: Int)
-class LinkLine(val la1: Double, val lo1: Double, val la2: Double, val lo2: Double, val margin: Double)
+class LinkLine(val la1: Double, val lo1: Double, val la2: Double, val lo2: Double, val margin: Double, val beyondMe: Boolean = false)
 
 class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : View(ctx) {
     companion object {
@@ -309,7 +309,8 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
             rp.style = Paint.Style.STROKE
             rp.strokeCap = Paint.Cap.ROUND
             rp.strokeWidth = 7f
-            rp.color = marginColor(ln.margin, fadeDb)
+            // blue: these two can talk, but at least one of them is out of my own range
+            rp.color = if (ln.beyondMe && ln.margin >= 0) Color.rgb(41, 121, 255) else marginColor(ln.margin, fadeDb)
             val x1 = sx(ln.lo1); val y1 = sy(ln.la1); val x2 = sx(ln.lo2); val y2 = sy(ln.la2)
             c.drawLine(x1, y1, x2, y2, rp)
             val txt = "%+.0f dB".format(ln.margin)
