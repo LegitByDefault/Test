@@ -14,7 +14,7 @@ import android.widget.TextView
 
 private const val QUICK = """QUICK START
 
-1. GPS SET: puts a point on your location and centers there. Map: (top left) switches Terrain, Satellite and Topo.
+1. Map: (top left) switches Terrain, Satellite and Topo.
 2. SET: chooses what a map tap places: a point letter, MARKER or ROUTE. Tap the map for A, then B.
 3. GPS SET: puts the shown letter on your location. ENTER GPS lets you type or paste coordinates.
 4. Under PATH, tap your radio buttons (A:, B:) and CHANNEL.
@@ -30,7 +30,7 @@ MAPS
 
 LINKS AND COVERAGE
 \u2022 Path analysis between two radios with a terrain profile, Fresnel zone, and the blocking ridge marked on the map.
-\u2022 Points A to I, each with its own radio. Radio + adds a pair; hold one to turn it off. PATH ANALYSIS checks any two.\n\u2022 Import your radio's code plug as a renamable channel profile.\n\u2022 Coverage maps from A, from B, two-way, or both. Free radius, with an Auto size based on the radio's horizon.
+\u2022 Points A to I, each with its own radio. Radio + adds a pair; hold one to turn it off. PATH ANALYSIS checks any two.\n\u2022 Import your radio's code plug as a renamable channel profile.\n\u2022 Coverage maps from ME (your location), any placed point or ALL of them, one-way or two-way. Free radius, with an Auto size based on the radio's horizon.
 \u2022 Your radio's power, antenna height and gain are all adjustable. Presets include handheld, pack whip, manpacks, mobile, base and repeater, and you can add your own.
 \u2022 GMRS, MURS and 2 m amateur frequencies.
 
@@ -68,7 +68,7 @@ CAN TWO RADIOS TALK?
 4. Tap PATH ANALYSIS. With more than two points, pick the pair. Read the verdict and margins. If a ridge blocks the path, a pulsing red ! appears on the map; tap it for options.
 
 WHERE CAN THIS RADIO BE HEARD?
-1. Set A (or B). Tap the COVERAGE button and choose from A, from B, two-way, or both.
+1. Tap COVERAGE and choose ME, a placed point or ALL. No points or path analysis needed for ME. The Two-way switch is in the same popup.
 2. Tap RADIUS to choose Auto or a number.
 3. Tap RUN COVERAGE MAP. Dark shade is reliable, light shade is usable: purple for the first point, pink for the second, then purple and turquoise, then orange and turquoise. Switch the map to Satellite to judge trees and buildings the model can't see.
 
