@@ -285,10 +285,16 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
         val pb = b
         if (pa != null && pb != null) {
             val ax = sx(pa[1]); val ay = sy(pa[0]); val bx = sx(pb[1]); val by = sy(pb[0])
-            c.drawLine(ax, ay, bx, by, line)
+            
         }
-        // a line from you to every other radio on the map
-        a?.let { from -> for (pt in extra.values) c.drawLine(sx(from[1]), sy(from[0]), sx(pt[1]), sy(pt[0]), line) }
+        // a line between every pair of placed radios, the phone's own position included
+        val spots = (listOfNotNull(a, b) + extra.values).toMutableList()
+        me?.let { m ->
+            if (spots.none { Math.hypot((sx(it[1]) - sx(m[1])).toDouble(), (sy(it[0]) - sy(m[0])).toDouble()) < 12.0 }) spots.add(m)
+        }
+        for (i in spots.indices) for (j in i + 1 until spots.size) {
+            c.drawLine(sx(spots[i][1]), sy(spots[i][0]), sx(spots[j][1]), sy(spots[j][0]), line)
+        }
         drawRoute(c)
         for (ln in links) {
             rp.style = Paint.Style.STROKE
