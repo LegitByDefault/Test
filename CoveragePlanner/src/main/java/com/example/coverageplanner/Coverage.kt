@@ -20,12 +20,13 @@ import kotlin.math.sqrt
 internal class CovJob(val name: String, val lat: Double, val lon: Double, val tx: Equip, val rx: Equip, val twoWay: Boolean, val rel: Int, val use: Int)
 
 internal val COV_MODES = listOf("from A", "from B", "two-way from A", "two-way from B", "both A and B (two colors)")
-private val ORANGE = Color.rgb(245, 124, 0)
-private val TEAL = Color.rgb(64, 224, 208)
-private val GREEN = Color.rgb(106, 27, 154)
-private val YELLOW = Color.rgb(206, 147, 216)
-private val CYAN = Color.rgb(194, 24, 91)
-private val PURPLE = Color.rgb(248, 165, 194)
+private val ORANGE = Color.rgb(245, 130, 20)
+private val TEAL = Color.rgb(0, 196, 190)
+private val MID_PURPLE = Color.rgb(171, 71, 188)
+private val GREEN = Color.rgb(74, 20, 120)
+private val YELLOW = Color.rgb(186, 140, 230)
+private val CYAN = Color.rgb(190, 30, 110)
+private val PURPLE = Color.rgb(245, 140, 180)
 
 internal fun covZ(r: Double) = when {
     r <= 30000 -> 11
@@ -137,7 +138,7 @@ internal fun MainActivity.coverage() {
         }
         sources.add("ME" to doubleArrayOf(me.latitude, me.longitude))
     }
-    val colors = listOf(GREEN to YELLOW, CYAN to PURPLE, ORANGE to TEAL)
+    val colors = listOf(GREEN to YELLOW, CYAN to PURPLE, MID_PURPLE to TEAL, ORANGE to TEAL)
     val jobs = sources.mapIndexed { i, (name, p) ->
         val mine = name == "ME" || name == "A"
         val tx = if (mine) base.a else eq(radioName(name[0]))

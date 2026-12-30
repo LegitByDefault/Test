@@ -19,7 +19,7 @@ private const val QUICK = """QUICK START
 3. GPS SET: puts the shown letter on your location. ENTER GPS lets you type or paste coordinates.
 4. Under PATH, tap your radio buttons (A:, B:) and CHANNEL.
 5. PATH ANALYSIS shows the ground between two points and a verdict.
-6. RUN COVERAGE MAP paints where a radio can be heard. Dark shade is reliable, light shade is usable: purple for the first point, pink for the second, then orange and turquoise."""
+6. RUN COVERAGE MAP paints where a radio can be heard. Dark shade is reliable, light shade is usable: purple for the first point, pink for the second, then purple and turquoise, then orange and turquoise."""
 
 private const val FEATURES = """FEATURES
 
@@ -70,7 +70,7 @@ CAN TWO RADIOS TALK?
 WHERE CAN THIS RADIO BE HEARD?
 1. Set A (or B). Tap the COVERAGE button and choose from A, from B, two-way, or both.
 2. Tap RADIUS to choose Auto or a number.
-3. Tap RUN COVERAGE MAP. Dark shade is reliable, light shade is usable: purple for the first point, pink for the second, then orange and turquoise. Switch the map to Satellite to judge trees and buildings the model can't see.
+3. Tap RUN COVERAGE MAP. Dark shade is reliable, light shade is usable: purple for the first point, pink for the second, then purple and turquoise, then orange and turquoise. Switch the map to Satellite to judge trees and buildings the model can't see.
 
 HOW DO I FIX A BLOCKED LINK?
 1. Analyze the path, then tap Tools \u2192 Relay POS LX.
@@ -156,7 +156,7 @@ The app uses free terrain data at roughly 20 to 40 meters of detail (coarser for
 \u2022 A flat allowance for trees, buildings and your body (Settings, 6 dB to start).
 \u2022 Your radio's power, antenna gain, cable loss, and the receiver's sensitivity.
 
-Green means at least the reliable margin above the receiver's limit (10 dB to start). Yellow means above the limit but without much cushion.
+The dark shade means at least the reliable margin above the receiver's limit (10 dB to start). The light shade means above the limit but without much cushion.
 
 WHAT IT CAN'T SEE
 Trees and buildings beyond the flat allowance, weather, interference, a poor antenna or connector, a radio set to the wrong width, and your radio's real sensitivity. Treat it as a planning aid and test the important links on the air."""
