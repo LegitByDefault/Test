@@ -386,7 +386,7 @@ class MainActivity : Activity() {
         imperialUnits = store.units != 0
         renderPath()
         btnRadius.text = "RADIUS: " + radiusLabel().uppercase()
-        btnCovMode.text = "COVERAGE: " + COV_MODES[store.covMode].replace(" (two colors)", "").uppercase()
+        btnCovMode.text = "COVERAGE: " + covLabel()
         btnBase.text = "Map: " + map.base.label
         updateBearings()
     }

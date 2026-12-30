@@ -20,10 +20,12 @@ import kotlin.math.sqrt
 internal class CovJob(val name: String, val lat: Double, val lon: Double, val tx: Equip, val rx: Equip, val twoWay: Boolean, val rel: Int, val use: Int)
 
 internal val COV_MODES = listOf("from A", "from B", "two-way from A", "two-way from B", "both A and B (two colors)")
-private val GREEN = Color.rgb(50, 210, 80)
-private val YELLOW = Color.rgb(245, 215, 40)
-private val CYAN = Color.rgb(0, 188, 212)
-private val PURPLE = Color.rgb(171, 71, 188)
+private val ORANGE = Color.rgb(245, 124, 0)
+private val TEAL = Color.rgb(64, 224, 208)
+private val GREEN = Color.rgb(106, 27, 154)
+private val YELLOW = Color.rgb(206, 147, 216)
+private val CYAN = Color.rgb(194, 24, 91)
+private val PURPLE = Color.rgb(248, 165, 194)
 
 internal fun covZ(r: Double) = when {
     r <= 30000 -> 11
@@ -67,13 +69,25 @@ internal fun MainActivity.pickRadius(lat: Double, lon: Double, tx: Equip, rx: Eq
     return min(horizonKm, fsKm).coerceIn(15.0, 150.0) * 1000
 }
 
+private fun MainActivity.cp() = getSharedPreferences("layout", android.content.Context.MODE_PRIVATE)
+internal fun MainActivity.covFrom(): String = cp().getString("covFrom", "ME")!!
+internal fun MainActivity.covLabel() = covFrom() + if (cp().getBoolean("covTwo", false)) " (TWO-WAY)" else ""
+
 internal fun MainActivity.showCoverageMode() {
-    AlertDialog.Builder(this).setTitle("Coverage mode")
-        .setSingleChoiceItems(COV_MODES.toTypedArray(), store.covMode) { d, i ->
-            store.covMode = i
+    val items = listOf("ME") + ('A'..'I').filter { pointOf(it) != null }.map { it.toString() } + "ALL"
+    val two = cp().getBoolean("covTwo", false)
+    AlertDialog.Builder(this)
+        .setTitle("Coverage from")
+        .setItems(items.map { when (it) { "ME" -> "ME (my location)"; "ALL" -> "ALL placed points"; else -> it } }.toTypedArray()) { _, i ->
+            cp().edit().putString("covFrom", items[i]).apply()
             refresh()
-            d.dismiss()
-        }.setNegativeButton("Cancel", null).show()
+        }
+        .setNeutralButton("Two-way: " + if (two) "ON" else "OFF") { _, _ ->
+            cp().edit().putBoolean("covTwo", !two).apply()
+            refresh()
+        }
+        .setNegativeButton("Cancel", null)
+        .show()
 }
 
 internal fun MainActivity.showRadius() {
@@ -106,20 +120,31 @@ internal fun MainActivity.showRadius() {
 }
 
 internal fun MainActivity.coverage() {
-    val mode = store.covMode
     val base = link()
-    val jobs = ArrayList<CovJob>()
-    val a = map.a
-    val b = map.b
-    val needA = mode != 1 && mode != 3
-    val needB = mode == 1 || mode == 3 || mode == 4
-    if ((needA && a == null) || (needB && b == null)) {
-        status.text = "Tap the map to set ${if (needA && a == null) "A" else "B"} first."
-        return
+    val from = covFrom()
+    val two = cp().getBoolean("covTwo", false)
+    val points = ('A'..'I').filter { pointOf(it) != null }
+    val sources = ArrayList<Pair<String, DoubleArray>>()
+    if (from == "ALL") for (c in points) sources.add(c.toString() to pointOf(c)!!)
+    else if (from != "ME") pointOf(from[0])?.let { sources.add(from to it) }
+    if (sources.isEmpty()) {
+        // no point needed: use the phone's own position
+        val me = lastLoc
+        if (me == null) {
+            status.text = "Finding your location..."
+            locate { coverage() }
+            return
+        }
+        sources.add("ME" to doubleArrayOf(me.latitude, me.longitude))
     }
-    if (needA && a != null) jobs.add(CovJob("A", a[0], a[1], base.a, base.b, mode == 2, GREEN, YELLOW))
-    if (needB && b != null) jobs.add(CovJob("B", b[0], b[1], base.b, base.a, mode == 3, if (mode == 4) CYAN else GREEN, if (mode == 4) PURPLE else YELLOW))
-    runCoverage(jobs, base)
+    val colors = listOf(GREEN to YELLOW, CYAN to PURPLE, ORANGE to TEAL)
+    val jobs = sources.mapIndexed { i, (name, p) ->
+        val mine = name == "ME" || name == "A"
+        val tx = if (mine) base.a else eq(radioName(name[0]))
+        val (strong, weak) = colors[i % colors.size]
+        CovJob(name, p[0], p[1], tx, if (mine) base.b else base.a, two, strong, weak)
+    }
+    runCoverage(ArrayList(jobs), base)
 }
 
 internal fun MainActivity.runCoverage(jobs: List<CovJob>, base: Link) {

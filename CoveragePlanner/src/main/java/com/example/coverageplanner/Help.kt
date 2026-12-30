@@ -19,7 +19,7 @@ private const val QUICK = """QUICK START
 3. GPS SET: puts the shown letter on your location. ENTER GPS lets you type or paste coordinates.
 4. Under PATH, tap your radio buttons (A:, B:) and CHANNEL.
 5. PATH ANALYSIS shows the ground between two points and a verdict.
-6. RUN COVERAGE MAP paints where a radio can be heard. Green is reliable, yellow is usable."""
+6. RUN COVERAGE MAP paints where a radio can be heard. Dark shade is reliable, light shade is usable: purple for the first point, pink for the second, then orange and turquoise."""
 
 private const val FEATURES = """FEATURES
 
@@ -70,7 +70,7 @@ CAN TWO RADIOS TALK?
 WHERE CAN THIS RADIO BE HEARD?
 1. Set A (or B). Tap the COVERAGE button and choose from A, from B, two-way, or both.
 2. Tap RADIUS to choose Auto or a number.
-3. Tap RUN COVERAGE MAP. Green is reliable, yellow is usable. Switch the map to Satellite to judge trees and buildings the model can't see.
+3. Tap RUN COVERAGE MAP. Dark shade is reliable, light shade is usable: purple for the first point, pink for the second, then orange and turquoise. Switch the map to Satellite to judge trees and buildings the model can't see.
 
 HOW DO I FIX A BLOCKED LINK?
 1. Analyze the path, then tap Tools \u2192 Relay POS LX.
