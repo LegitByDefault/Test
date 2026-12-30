@@ -287,6 +287,8 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
             val ax = sx(pa[1]); val ay = sy(pa[0]); val bx = sx(pb[1]); val by = sy(pb[0])
             c.drawLine(ax, ay, bx, by, line)
         }
+        // a line from you to every other radio on the map
+        a?.let { from -> for (pt in extra.values) c.drawLine(sx(from[1]), sy(from[0]), sx(pt[1]), sy(pt[0]), line) }
         drawRoute(c)
         for (ln in links) {
             rp.style = Paint.Style.STROKE
@@ -703,7 +705,7 @@ class RouteView(ctx: Context) : View(ctx) {
         if (r == null) {
             p.color = Color.LTGRAY
             p.textAlign = Paint.Align.CENTER
-            c.drawText("Set SET: to ROUTE, tap your path, then Tools > Route comms check", width / 2f, height / 2f, p)
+            c.drawText("Tap SET RTE, then your path, then Tools > Route comms check", width / 2f, height / 2f, p)
             return
         }
         val n = r.e.size

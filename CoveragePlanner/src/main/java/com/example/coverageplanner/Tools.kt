@@ -133,7 +133,7 @@ internal fun MainActivity.routeCheck() {
         return
     }
     if (route.size < 2) {
-        status.text = "Draw a route first: set SET: to ROUTE and tap along the path, or import a GPX."
+        status.text = "Draw a route first: tap SET RTE, then tap along the path, or import a GPX."
         return
     }
     if (busy) return stillWorking()
@@ -325,7 +325,7 @@ internal fun MainActivity.tripInfo() {
     if (s.note.isNotEmpty()) sb.append(s.note + "\n")
     val lastLight = s.dusk ?: s.set
     if (route.size < 2) {
-        sb.append("\nDraw a route (SET: ROUTE) to add distance, climb and walking time.")
+        sb.append("\nDraw a route (SET RTE) to add distance, climb and walking time.")
         dialog("Trip info", vbox().also { it.addView(label(sb.toString())) }, "Close")
         return
     }

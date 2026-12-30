@@ -22,7 +22,7 @@ internal fun MainActivity.radioName(c: Char) = when (c) {
 }
 
 // With only A and B set it just runs. With more points set, ask which pair.
-private fun MainActivity.choosePath() {
+internal fun MainActivity.choosePath() {
     val set = ('A'..'I').filter { pointOf(it) != null && (it <= 'B' || !off(it)) }
     if (set.none { it > 'B' }) {
         analyze()
@@ -63,27 +63,48 @@ internal fun MainActivity.clearExtras() {
     saveExtras()
 }
 
-private fun MainActivity.radioButton(c: Char): android.widget.Button {
-    val name = lp().getString("radio$c", null) ?: eq(store.eqB).name
-    val b = btn {
-        if (off(c)) lp().edit().putBoolean("off$c", false).apply()
-        else if (c == 'B') cycleEq(false)
-        else {
-            val names = equips().map { it.name }
-            lp().edit().putString("radio$c", names[(names.indexOf(name) + 1) % names.size]).apply()
+// A teammate's radio is chosen once and then locked, so a stray tap can't change it.
+private fun MainActivity.chooseRadio(c: Char) {
+    val names = equips().map { it.name }
+    AlertDialog.Builder(this)
+        .setTitle("Radio for $c")
+        .setItems(names.toTypedArray()) { _, i ->
+            lp().edit().putString("radio$c", names[i]).apply()
+            if (c == 'B') store.eqB = names[i]
+            renderPath()
         }
-        renderPath()
+        .setNegativeButton("Cancel", null)
+        .show()
+}
+
+private fun MainActivity.radioButton(c: Char): android.widget.Button {
+    val name = lp().getString("radio$c", null)
+    val b = btn {
+        if (off(c)) {
+            lp().edit().putBoolean("off$c", false).apply()
+            renderPath()
+        } else if (name == null) chooseRadio(c)
+        else AlertDialog.Builder(this)
+            .setTitle("$c: $name")
+            .setItems(arrayOf("Check path from me to $c", "Change radio")) { _, i -> if (i == 0) analyze('A', c) else chooseRadio(c) }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
-    b.text = "$c: " + if (off(c)) "off" else if (c == 'B') eq(store.eqB).name else name
+    b.text = "$c: " + if (off(c)) "off" else name ?: "Radio"
     b.alpha = if (off(c)) 0.4f else 1f
     b.setOnLongClickListener {
         lp().edit().putBoolean("off$c", true).apply()
-        if (target == c) target = 'A'
+        if (target == c) target = ' '
         renderPath()
         true
     }
     return b
 }
+
+// Letters on screen that still need a spot on the map.
+private fun MainActivity.unplaced() = (listOf('B') + shown().flatMap { letters(it) }.filter { it > 'B' }).filter { !off(it) && pointOf(it) == null }
+
+internal fun MainActivity.nextUnplaced(after: Char): Char = unplaced().let { u -> u.firstOrNull { it > after } ?: u.firstOrNull() ?: ' ' }
 
 private fun MainActivity.addRadioRow() {
     val rows = lp().getInt("rows", 0)
@@ -126,31 +147,34 @@ private fun MainActivity.enterGps(c: Char) {
 
 internal fun MainActivity.renderPath() {
     pathBox.removeAllViews()
-    val points = listOf('A', 'B') + shown().flatMap { letters(it) }.filter { it > 'B' && !off(it) }
-    val order = points + listOf('M', 'R')
-    val letter = target != 'M' && target != 'R'
-    fun needLetter(go: () -> Unit) {
-        if (letter) go() else Toast.makeText(this, "Tap SET until it shows a letter", Toast.LENGTH_SHORT).show()
+    val mk = btn { target = if (target == 'M') ' ' else 'M'; renderPath() }
+    mk.text = if (target == 'M') "SET MK \u25cf" else "SET MK"
+    val rte = btn { target = if (target == 'R') ' ' else 'R'; renderPath() }
+    rte.text = if (target == 'R') "SET RTE \u25cf" else "SET RTE"
+    // always this phone's own position, which is point A
+    val gps = btn { locate { loc -> setPoint('A', loc.latitude, loc.longitude, true); status.text = "A set to your location." } }
+    gps.text = "SET GPS"
+    pathBox.addView(row(mk, rte, gps))
+    val letter = target in 'A'..'I'
+    val set = btn {
+        val u = unplaced()
+        target = if (letter) u.firstOrNull { it > target } ?: ' ' else u.firstOrNull() ?: ' '
+        if (u.isEmpty()) Toast.makeText(this, "Every radio is placed", Toast.LENGTH_SHORT).show()
+        renderPath()
     }
-    val set = btn { target = order[(order.indexOf(target) + 1) % order.size]; renderPath() }
-    set.text = "SET: " + when (target) { 'M' -> "MARKER"; 'R' -> "ROUTE"; else -> target.toString() }
-    val gps = btn { needLetter { val c = target; locate { loc -> setPoint(c, loc.latitude, loc.longitude, true); status.text = "$c set to your location." } } }
-    gps.text = if (letter) "GPS SET: $target" else "GPS SET:"
-    pathBox.addView(row(set, gps))
-    val enter = btn { needLetter { enterGps(target) } }
+    set.text = "SET RADIO: " + if (letter) target.toString() else ""
+    val enter = btn {
+        if (target in 'A'..'I') enterGps(target)
+        else Toast.makeText(this, "Pick a radio with SET RADIO first", Toast.LENGTH_SHORT).show()
+    }
     enter.text = "ENTER GPS"
-    val copy = btn { copyPoint(picked) }
-    copy.text = "COPY"
-    pathBox.addView(row(enter, copy))
+    pathBox.addView(row(set, enter))
     val mine = btn { cycleEq(true) }
     mine.text = "A: " + eq(store.eqA).name
     val more = btn { addRadioRow() }
     more.text = "Radio +"
     pathBox.addView(row(mine, more))
+    // B always has a button, then any added pairs
+    if (shown().isEmpty()) pathBox.addView(row(radioButton('B')))
     for (r in shown()) pathBox.addView(row(radioButton(letters(r)[0]), radioButton(letters(r)[1])))
-    val channel = btn { pickChannel() }
-    channel.text = "CHANNEL: " + freqs[store.fIdx].second
-    val path = btn { choosePath() }
-    path.text = "PATH ANALYSIS"
-    pathBox.addView(row(channel, path))
 }

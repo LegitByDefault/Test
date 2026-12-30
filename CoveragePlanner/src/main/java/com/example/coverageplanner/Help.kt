@@ -15,9 +15,9 @@ import android.widget.TextView
 private const val QUICK = """QUICK START
 
 1. Map: (top left) switches Terrain, Satellite and Topo.
-2. SET: chooses what a map tap places: a point letter, MARKER or ROUTE. Tap the map for A, then B.
-3. GPS SET: puts the shown letter on your location. ENTER GPS lets you type or paste coordinates.
-4. Under PATH, tap your radio buttons (A:, B:) and CHANNEL.
+2. SET GPS puts you (A) on your location. SET RADIO steps through radios not yet placed: pick one, tap the map. SET MK places markers, SET RTE route points.
+3. ENTER GPS types or pastes coordinates for the radio shown on SET RADIO.
+4. Tap an empty radio button to choose its radio. It then locks. CHANNEL is under MORE.
 5. PATH ANALYSIS shows the ground between two points and a verdict.
 6. RUN COVERAGE MAP paints where a radio can be heard. Dark shade is reliable, light shade is usable: purple for the first point, pink for the second, then purple and turquoise, then orange and turquoise."""
 
@@ -62,9 +62,9 @@ Help, Bug Report, Developer Contact: starts a draft in your own email app. Nothi
 HOW-TO GUIDES
 
 CAN TWO RADIOS TALK?
-1. Tap the map for A, then for B (or use GPS SET: for your own spot).
+1. Tap SET GPS for yourself. Tap SET RADIO, then the map, for the other end.
 2. Tap the A: and B: buttons to pick each radio. Radio + adds B and more.
-3. Pick a channel or band with the CHANNEL button.
+3. Pick a channel or band with CHANNEL under MORE.
 4. Tap PATH ANALYSIS. With more than two points, pick the pair. Read the verdict and margins. If a ridge blocks the path, a pulsing red ! appears on the map; tap it for options.
 
 WHERE CAN THIS RADIO BE HEARD?
@@ -79,7 +79,7 @@ HOW DO I FIX A BLOCKED LINK?
 
 PLAN THE COMMS FOR A HIKE
 1. Set A where your base is (a vehicle, a camp, a repeater).
-2. Set SET: to ROUTE and tap along your path, or import a GPX.
+2. Tap SET RTE and tap along your path, or import a GPX.
 3. Tools \u2192 Route comms check. The route turns green, yellow and red, and the strip shows where contact is lost.
 4. Tools \u2192 Trip info for distance, climb, walking time and daylight.
 
@@ -89,7 +89,7 @@ WORK WITH NO SIGNAL
 3. Tap Download. Terrain, profile and coverage then all work offline. GPS and the compass never need signal.
 
 MARKERS AND RADIOS ON THE MAP
-1. Set SET: to MARKER and tap the map. Name it and pick its type.
+1. Tap SET MK and tap the map. Name it and pick its type.
 2. Tick "This marker is a radio" and choose its radio to include it in the team link matrix and what-if.
 3. Types, colors and symbols are in Settings \u2192 Marker types.
 
@@ -98,7 +98,7 @@ KEEP YOUR TEAM IN SIGHT
 \u2022 Without signal: Tools \u2192 Position sharing over the radio. Read Radio rules first.
 
 PASTE A LOCATION SOMEONE TEXTED YOU
-Copy their message, choose a letter with SET:, tap ENTER GPS, then PASTE and SET.
+Copy their message, choose a letter with SET RADIO, tap ENTER GPS, then PASTE and SET.
 
 MAKE THE ESTIMATES MATCH YOUR EXPERIENCE
 Settings has three dials: receiver sensitivity (lower hears weaker signals), the tree and building allowance (more in forest or town), and the margin counted as reliable. Test a real link, then nudge them until the app agrees."""
@@ -122,7 +122,7 @@ F8-F14: narrow, up to 0.5 W ERP.
 R550-R725: wide, up to 50 W. The frequency shown is what you receive. You transmit 5 MHz higher (R550: 467.5500). Each repeater sets its own tone, so check with its owner.
 
 YOUR OWN CODE PLUG
-Tap CHANNEL, then Code plugs, then Import file. Use an RT Systems file (tested with KG-935G Plus, FT-65R and RA89), or a CSV or tab-separated export from your programming software. Name the profile, for example by radio and state. Tap a profile there to use, rename or delete it. Profiles stay on this phone."""
+Tap MORE, CHANNEL, then Code plugs, then Import file. Use an RT Systems file (tested with KG-935G Plus, FT-65R and RA89), or a CSV or tab-separated export from your programming software. Name the profile, for example by radio and state. Tap a profile there to use, rename or delete it. Profiles stay on this phone."""
 
 private const val CHANNELS = """CHANNEL REFERENCE (US)
 

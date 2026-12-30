@@ -67,11 +67,12 @@ class MainActivity : Activity() {
             channels.map { it.rx to "${it.name} (%.4f MHz)".format(it.rx) }
     }
 
-    internal var target = 'A'
+    internal var target = ' '
     private var waitBox: View? = null
     private var waitText: TextView? = null
     internal var picked = 'A'
     internal lateinit var pathBox: LinearLayout
+    private lateinit var btnChannel: Button
     internal var busy = false
         set(v) {
             field = v
@@ -239,11 +240,11 @@ class MainActivity : Activity() {
         status.setPadding(dp(8), dp(4), dp(8), dp(4))
         status.text = "Tap the map to place A, then B. Pinch or use + / - to zoom, drag to pan. Tap Help for a quick guide."
 
-        map.onTap = { lat, lon ->
+        map.onTap = label@{ lat, lon ->
+            if (target == ' ') return@label
             when (target) {
                 'A' -> {
                     map.a = doubleArrayOf(lat, lon)
-                    if (map.b == null) target = 'B'
                 }
                 'B' -> map.b = doubleArrayOf(lat, lon)
                 in 'C'..'I' -> setExtra(target, lat, lon)
@@ -254,7 +255,10 @@ class MainActivity : Activity() {
                 }
                 else -> showMarkerEditor(null, lat, lon)
             }
-            if (target != 'M' && target != 'R') picked = target
+            if (target != 'M' && target != 'R') {
+                picked = target
+                target = nextUnplaced(target)
+            }
             pointsChanged()
             renderPath()
         }
@@ -293,17 +297,37 @@ class MainActivity : Activity() {
             it.setTextColor(Color.rgb(255, 152, 0))
             it.setPadding(dp(8), dp(12), dp(8), dp(2))
         })
-        heading("PATH")
+        heading("LOCATIONS & USERS")
         pathBox = LinearLayout(this)
         pathBox.orientation = LinearLayout.VERTICAL
         controls.addView(pathBox)
         heading("COVERAGE")
+        val path = btn { choosePath() }
+        path.text = "PATH ANALYSIS"
+        controls.addView(row(path))
         controls.addView(row(btnCovMode, btnRadius))
         controls.addView(row(btnCov))
-        heading("MORE")
-        controls.addView(row(btnTools, btnMarks, btnReps))
-        controls.addView(row(btnOffline, btnSettings))
-        controls.addView(row(btnHelp, btnReset))
+        // the other keys live in a drop-down
+        val more = LinearLayout(this)
+        more.orientation = LinearLayout.VERTICAL
+        more.visibility = View.GONE
+        val toggle = btn {}
+        toggle.text = "MORE \u25bc"
+        toggle.setOnClickListener {
+            val open = more.visibility == View.GONE
+            more.visibility = if (open) View.VISIBLE else View.GONE
+            toggle.text = if (open) "LESS \u25b2" else "MORE \u25bc"
+        }
+        controls.addView(row(toggle))
+        val channel = btn { pickChannel() }
+        btnChannel = channel
+        val copy = btn { copyPoint(picked) }
+        copy.text = "COPY"
+        more.addView(row(channel, copy))
+        more.addView(row(btnTools, btnMarks, btnReps))
+        more.addView(row(btnOffline, btnSettings))
+        more.addView(row(btnHelp, btnReset))
+        controls.addView(more)
         controls.addView(status)
         val sv = ScrollView(this)
         sv.addView(controls)
@@ -383,6 +407,7 @@ class MainActivity : Activity() {
     }
 
     internal fun refresh() {
+        btnChannel.text = "CHANNEL: " + freqs[store.fIdx].second
         imperialUnits = store.units != 0
         renderPath()
         btnRadius.text = "RADIUS: " + radiusLabel().uppercase()
@@ -701,7 +726,7 @@ class MainActivity : Activity() {
     internal fun clearPoints() {
         map.a = null
         map.b = null
-        target = 'A'
+        target = ' '
         clearExtras()
         pointsChanged()
     }
