@@ -73,6 +73,7 @@ class MainActivity : Activity() {
     internal var picked = 'A'
     internal lateinit var pathBox: LinearLayout
     private lateinit var btnChannel: Button
+    private var mapRotate = false
     internal var busy = false
         set(v) {
             field = v
@@ -342,7 +343,10 @@ class MainActivity : Activity() {
         side.addView(fab("+") { map.zoomBy(1.0) }, lp())
         side.addView(fab("\u2212") { map.zoomBy(-1.0) }, lp())
         side.addView(fab("N") {
-            store.compassOn = !store.compassOn
+            mapRotate = !mapRotate
+            store.compassOn = mapRotate
+            if (!mapRotate) map.heading = 0f
+            Toast.makeText(this, if (mapRotate) "Map rotation unlocked" else "Map locked north up", Toast.LENGTH_SHORT).show()
             compass.visibility = if (store.compassOn) View.VISIBLE else View.GONE
             if (store.compassOn) startCompass() else stopCompass()
         }.also { it.background = CompassDial(resources.displayMetrics.density) }, lp())
@@ -642,6 +646,7 @@ class MainActivity : Activity() {
             compass.trueNorth = store.trueNorth
             compass.weak = e.accuracy < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM
             compass.heading = (smooth + if (store.trueNorth) declination() else 0.0).toFloat()
+            if (mapRotate) map.heading = compass.heading
             compass.invalidate()
         }
 
@@ -762,10 +767,12 @@ class MainActivity : Activity() {
                 val res = Prop.analyze(link, a[0], a[1], b[0], b[1], elev)
                 val named = summary(res, link).replace("A\u2192B", "$c1\u2192$c2").replace("B\u2192A", "$c2\u2192$c1")
                 val txt = named + if (failed > 0) "\nWarning: $failed terrain tiles are missing (counted as sea level). Connect once, or download this area in Offline maps." else ""
+                val pairLinks = allLinks()
                 runOnUiThread {
                     profile.res = res
                     showProfileView()
                     setBlocker(a, b, res, z)
+                    map.links = pairLinks
                     status.text = txt
                 }
             } catch (t: Throwable) {

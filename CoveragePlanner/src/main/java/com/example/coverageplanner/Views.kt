@@ -74,6 +74,12 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
     var fadeDb = 10.0
     var onPickRep: ((Rep) -> Unit)? = null
     var members: List<Member> = emptyList()
+    // degrees the top of the map points; 0 is north up
+    var heading = 0f
+        set(v) {
+            field = v
+            invalidate()
+        }
     val extra = sortedMapOf<Char, DoubleArray>()
     var me: DoubleArray? = null
         set(v) {
@@ -252,12 +258,15 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
     // ---------- drawing ----------
     override fun onDraw(c: Canvas) {
         c.drawColor(Color.rgb(16, 16, 20))
+        c.save()
+        c.rotate(-heading, width / 2f, height / 2f)
         val tz = zoom.roundToInt().coerceIn(5, base.maxZ)
         val sc = 2.0.pow(zoom - tz).toFloat()
         val cx = worldX(cLon, tz.toDouble())
         val cy = worldY(cLat, tz.toDouble())
-        val hw = width / 2.0 / sc
-        val hh = height / 2.0 / sc
+        // turned maps need tiles out to the corners
+        val hw = (if (heading == 0f) width / 2.0 else Math.hypot(width / 2.0, height / 2.0)) / sc
+        val hh = (if (heading == 0f) height / 2.0 else Math.hypot(width / 2.0, height / 2.0)) / sc
         val nT = 1 shl tz
         val x0 = floor((cx - hw) / 256).toInt()
         val x1 = floor((cx + hw) / 256).toInt()
@@ -400,6 +409,7 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
         }
         marker(c, pa, "A", Color.rgb(40, 180, 70))
         marker(c, pb, "B", Color.rgb(210, 50, 50))
+        c.restore()
     }
 
     private fun drawRoute(c: Canvas) {
@@ -517,8 +527,12 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         parent.requestDisallowInterceptTouchEvent(true)
-        scaler.onTouchEvent(e)
-        if (!scaler.isInProgress) detector.onTouchEvent(e)
+        // turn the touch the same way the map is turned
+        val t = MotionEvent.obtain(e)
+        t.transform(android.graphics.Matrix().also { it.setRotate(heading, width / 2f, height / 2f) })
+        scaler.onTouchEvent(t)
+        if (!scaler.isInProgress) detector.onTouchEvent(t)
+        t.recycle()
         return true
     }
 }

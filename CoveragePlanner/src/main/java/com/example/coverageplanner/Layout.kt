@@ -178,3 +178,28 @@ internal fun MainActivity.renderPath() {
     if (shown().isEmpty()) pathBox.addView(row(radioButton('B')))
     for (r in shown()) pathBox.addView(row(radioButton(letters(r)[0]), radioButton(letters(r)[1])))
 }
+
+// A colored path line for every pair of placed radios. The weaker direction sets the color.
+internal fun MainActivity.allLinks(): List<LinkLine> {
+    val spots = ('A'..'I').mapNotNull { c -> pointOf(c)?.takeIf { c <= 'B' || !off(c) }?.let { c to it } }.toMutableList()
+    lastLoc?.let { m -> if (spots.none { Geo.dist(it.second[0], it.second[1], m.latitude, m.longitude) < 30 }) spots.add('A' to doubleArrayOf(m.latitude, m.longitude)) }
+    val out = ArrayList<LinkLine>()
+    for (i in spots.indices) for (j in i + 1 until spots.size) {
+        val (c1, p) = spots[i]
+        val (c2, q) = spots[j]
+        val d = Geo.dist(p[0], p[1], q[0], q[1])
+        val z = if (d < 15000) 12 else 11
+        val brg = Geo.bearing(p[0], p[1], q[0], q[1])
+        val n = (d / 300).toInt().coerceAtLeast(2)
+        val tiles = (0..n).map { k ->
+            val at = if (k == n) q else Geo.dest(p[0], p[1], brg, d * k / n)
+            val t = dem.tileOf(at[0], at[1], z)
+            Triple(z, t.first, t.second)
+        }.toSet()
+        say("Checking path $c1 to $c2...")
+        if (dem.prefetch(tiles) { _, _ -> } > 0) continue
+        val r = Prop.analyze(link(c1, c2), p[0], p[1], q[0], q[1]) { la, lo -> dem.elev(la, lo, z).let { if (it.isNaN()) 0.0 else it } }
+        out.add(LinkLine(p[0], p[1], q[0], q[1], minOf(r.marginAB, r.marginBA)))
+    }
+    return out
+}

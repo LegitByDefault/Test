@@ -18,7 +18,8 @@ private const val QUICK = """QUICK START
 2. SET GPS puts you (A) on your location. SET RADIO steps through radios not yet placed: pick one, tap the map. SET MK places markers, SET RTE route points.
 3. ENTER GPS types or pastes coordinates for the radio shown on SET RADIO.
 4. Tap an empty radio button to choose its radio. It then locks. CHANNEL is under MORE.
-Lines join every placed radio, including your GPS position.
+Lines join every placed radio, including your GPS position. After PATH ANALYSIS each line is colored: green reliable, yellow marginal, red no path.
+The N button unlocks the map so it turns with you, and locks it north up again.
 5. PATH ANALYSIS shows the ground between two points and a verdict.
 6. RUN COVERAGE MAP paints where a radio can be heard. Dark shade is reliable, light shade is usable: purple for the first point, pink for the second, then purple and turquoise, then orange and turquoise."""
 
