@@ -143,12 +143,10 @@ internal fun MainActivity.coverage() {
         }
         sources.add(0, null to me)
     }
-    val colors = listOf(GREEN to YELLOW, CYAN to PURPLE, MID_PURPLE to TEAL, ORANGE to TEAL)
-    val jobs = sources.mapIndexed { i, (spot, p) ->
+    val jobs = sources.map { (spot, p) ->
         val mine = spot == null || spot.key == "A"
         val tx = if (mine) base.a else eq(radioName(spot!!.radio))
-        val (strong, weak) = colors[i % colors.size]
-        CovJob(spot?.key?.removePrefix("team:") ?: "ME", p[0], p[1], tx, if (mine) base.b else base.a, two, strong, weak)
+        CovJob(spot?.key?.removePrefix("team:") ?: "ME", p[0], p[1], tx, if (mine) base.b else base.a, two, GREEN, YELLOW)
     }
     runCoverage(ArrayList(jobs), base)
 }
@@ -181,7 +179,10 @@ internal fun MainActivity.runCoverage(jobs: List<CovJob>, base: Link) {
                     if (r % 10 == 0) say("${job.name}: computing coverage ${r * 100 / rays}%")
                 }, job.twoWay)
                 sb.append(covSummary(job, cov, link, radius, rays, failed)).append("\n")
-                ovs.add(buildOverlay(cov, job.lat, job.lon, radius, step, rays, link.fadeDb, job.rel, job.use))
+                val ov = buildOverlay(cov, job.lat, job.lon, radius, step, rays, link.fadeDb, job.rel, job.use)
+                ov.key = job.name
+                ov.alt = buildOverlay(cov, job.lat, job.lon, radius, step, rays, link.fadeDb, CYAN, PURPLE).bmp
+                ovs.add(ov)
             }
             runOnUiThread {
                 try {

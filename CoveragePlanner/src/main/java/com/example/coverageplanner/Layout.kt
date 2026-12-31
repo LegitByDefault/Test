@@ -183,6 +183,7 @@ internal fun MainActivity.clearRadio(c: Char) {
 }
 
 internal fun MainActivity.showRadioMarker(c: Char) {
+    highlightCoverage(c)
     val items = mutableListOf("Clear $c from the map", "Copy location")
     if (c <= 'B') items.add("Details")
     AlertDialog.Builder(this)
@@ -215,4 +216,21 @@ internal fun MainActivity.chooseClear() {
         }
         .setNegativeButton("Cancel", null)
         .show()
+}
+
+private var highlightRun = 0
+
+// Shows one radio's coverage in pink for a few seconds.
+internal fun MainActivity.highlightCoverage(c: Char) {
+    val key = if (map.overlays.any { it.key == c.toString() }) c.toString() else if (c == 'A') "ME" else return
+    if (map.overlays.none { it.key == key }) return
+    val run = ++highlightRun
+    map.highlight = key
+    map.invalidate()
+    map.postDelayed({
+        if (run == highlightRun) {
+            map.highlight = ""
+            map.invalidate()
+        }
+    }, 10000)
 }

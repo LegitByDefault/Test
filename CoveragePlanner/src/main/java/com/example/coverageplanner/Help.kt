@@ -22,7 +22,7 @@ PATH ANALYSIS draws lines only between the radios you tick (or ALL RADIOS): gree
 To remove a radio: tap its spot on the map, or MORE, RESET / CLEAR, Clear a radio. Turning a radio button off also removes its spot.
 The N button unlocks the map so it turns with you, and locks it north up again.
 5. PATH ANALYSIS shows the ground between two points and a verdict.
-6. RUN COVERAGE MAP paints where a radio can be heard. Dark shade is reliable, light shade is usable: purple for the first point, pink for the second, then purple and turquoise, then orange and turquoise."""
+6. RUN COVERAGE MAP paints where a radio can be heard. Dark purple is reliable, light purple is usable, for every radio. Tap a radio's spot to see its coverage in pink for 10 seconds."""
 
 private const val FEATURES = """FEATURES
 
@@ -73,7 +73,7 @@ CAN TWO RADIOS TALK?
 WHERE CAN THIS RADIO BE HEARD?
 1. Tap COVERAGE and tick the radios, or ALL RADIOS. ME needs no points or path analysis. Two-way is a tick box in the same popup.
 2. Tap RADIUS to choose Auto or a number.
-3. Tap RUN COVERAGE MAP. Dark shade is reliable, light shade is usable: purple for the first point, pink for the second, then purple and turquoise, then orange and turquoise. Switch the map to Satellite to judge trees and buildings the model can't see.
+3. Tap RUN COVERAGE MAP. Dark purple is reliable, light purple is usable, for every radio. Tap a radio's spot to see its coverage in pink for 10 seconds. Switch the map to Satellite to judge trees and buildings the model can't see.
 
 HOW DO I FIX A BLOCKED LINK?
 1. Analyze the path, then tap Tools \u2192 Relay POS LX.

@@ -42,7 +42,10 @@ fun latOf(wy: Double, z: Double): Double {
     return Math.toDegrees(atan(sinh(n)))
 }
 
-class Ov(val bmp: Bitmap, val x: Double, val y: Double, val z: Int)
+class Ov(val bmp: Bitmap, val x: Double, val y: Double, val z: Int) {
+    var key = ""
+    var alt: Bitmap? = null
+}
 class LinkLine(val la1: Double, val lo1: Double, val la2: Double, val lo2: Double, val margin: Double, val beyondMe: Boolean = false)
 
 class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : View(ctx) {
@@ -90,6 +93,7 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
     var types: Map<Int, MType> = emptyMap()
 
     var overlays: List<Ov> = emptyList()
+    var highlight = ""
         set(v) {
             field = v
             postInvalidate()
@@ -283,12 +287,13 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
                 if (bmp != null) c.drawBitmap(bmp, null, dst, paint) else c.drawRect(dst, grid)
             }
         }
-        for (o in overlays) {
+        // the picked radio is drawn last, in its own shades
+        for (o in overlays.sortedBy { it.key == highlight }) {
             val s2 = 2.0.pow(zoom - o.z)
             val l = ((o.x - worldX(cLon, o.z.toDouble())) * s2 + width / 2.0).toFloat()
             val t = ((o.y - worldY(cLat, o.z.toDouble())) * s2 + height / 2.0).toFloat()
             dst.set(l, t, l + (o.bmp.width * s2).toFloat(), t + (o.bmp.height * s2).toFloat())
-            c.drawBitmap(o.bmp, null, dst, ovPaint)
+            c.drawBitmap(if (o.key == highlight) o.alt ?: o.bmp else o.bmp, null, dst, ovPaint)
         }
         val pa = a
         val pb = b
