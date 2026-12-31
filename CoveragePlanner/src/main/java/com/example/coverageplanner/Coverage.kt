@@ -72,21 +72,26 @@ internal fun MainActivity.pickRadius(lat: Double, lon: Double, tx: Equip, rx: Eq
 
 private fun MainActivity.cp() = getSharedPreferences("layout", android.content.Context.MODE_PRIVATE)
 internal fun MainActivity.covFrom(): String = cp().getString("covFrom", "ME")!!
-internal fun MainActivity.covLabel() = covFrom() + if (cp().getBoolean("covTwo", false)) " (TWO-WAY)" else ""
+internal fun MainActivity.covLabel(): String {
+    val from = covFrom()
+    return (if (from == "ALL") "ALL RADIOS" else from.replace("team:", "").replace(",", ", ")) + if (cp().getBoolean("covTwo", false)) " (TWO-WAY)" else ""
+}
 
 internal fun MainActivity.showCoverageMode() {
-    val items = listOf("ME") + ('A'..'I').filter { pointOf(it) != null }.map { it.toString() } + "ALL"
-    val two = cp().getBoolean("covTwo", false)
+    val s = spots().filter { it.key != "A" }
+    val keys = listOf("ME") + s.map { it.key } + "TWO"
+    val labels = listOf("ME (my radio)") + s.map { it.label } + "Two-way (both directions)"
+    val before = covFrom().split(",")
+    val on = BooleanArray(keys.size) { keys[it] in before || (keys[it] == "TWO" && cp().getBoolean("covTwo", false)) }
+    fun save(from: String) {
+        cp().edit().putString("covFrom", from).putBoolean("covTwo", on.last()).apply()
+        refresh()
+    }
     AlertDialog.Builder(this)
         .setTitle("Coverage from")
-        .setItems(items.map { when (it) { "ME" -> "ME (my location)"; "ALL" -> "ALL placed points"; else -> it } }.toTypedArray()) { _, i ->
-            cp().edit().putString("covFrom", items[i]).apply()
-            refresh()
-        }
-        .setNeutralButton("Two-way: " + if (two) "ON" else "OFF") { _, _ ->
-            cp().edit().putBoolean("covTwo", !two).apply()
-            refresh()
-        }
+        .setMultiChoiceItems(labels.toTypedArray(), on) { _, i, v -> on[i] = v }
+        .setPositiveButton("OK") { _, _ -> save(keys.filterIndexed { i, k -> on[i] && k != "TWO" }.joinToString(",").ifEmpty { "ME" }) }
+        .setNeutralButton("ALL RADIOS") { _, _ -> save("ALL") }
         .setNegativeButton("Cancel", null)
         .show()
 }
@@ -124,26 +129,26 @@ internal fun MainActivity.coverage() {
     val base = link()
     val from = covFrom()
     val two = cp().getBoolean("covTwo", false)
-    val points = ('A'..'I').filter { pointOf(it) != null }
-    val sources = ArrayList<Pair<String, DoubleArray>>()
-    if (from == "ALL") for (c in points) sources.add(c.toString() to pointOf(c)!!)
-    else if (from != "ME") pointOf(from[0])?.let { sources.add(from to it) }
-    if (sources.isEmpty()) {
-        // no point needed: use the phone's own position
-        val me = lastLoc
+    val picked = from.split(",")
+    val all = spots()
+    val sources = ArrayList<Pair<Spot?, DoubleArray>>()
+    for (s in all) if (from == "ALL" || s.key in picked) sources.add(s to doubleArrayOf(s.lat, s.lon))
+    // "ME", or nothing placed: use point A, else the phone's own position
+    if (("ME" in picked && sources.none { it.first?.key == "A" }) || (from == "ALL" && map.a == null) || sources.isEmpty()) {
+        val me = map.a ?: lastLoc?.let { doubleArrayOf(it.latitude, it.longitude) }
         if (me == null) {
             status.text = "Finding your location..."
             locate { coverage() }
             return
         }
-        sources.add("ME" to doubleArrayOf(me.latitude, me.longitude))
+        sources.add(0, null to me)
     }
     val colors = listOf(GREEN to YELLOW, CYAN to PURPLE, MID_PURPLE to TEAL, ORANGE to TEAL)
-    val jobs = sources.mapIndexed { i, (name, p) ->
-        val mine = name == "ME" || name == "A"
-        val tx = if (mine) base.a else eq(radioName(name[0]))
+    val jobs = sources.mapIndexed { i, (spot, p) ->
+        val mine = spot == null || spot.key == "A"
+        val tx = if (mine) base.a else eq(radioName(spot!!.radio))
         val (strong, weak) = colors[i % colors.size]
-        CovJob(name, p[0], p[1], tx, if (mine) base.b else base.a, two, strong, weak)
+        CovJob(spot?.key?.removePrefix("team:") ?: "ME", p[0], p[1], tx, if (mine) base.b else base.a, two, strong, weak)
     }
     runCoverage(ArrayList(jobs), base)
 }

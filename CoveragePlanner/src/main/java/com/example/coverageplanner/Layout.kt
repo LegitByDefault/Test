@@ -21,21 +21,6 @@ internal fun MainActivity.radioName(c: Char) = when (c) {
     else -> lp().getString("radio$c", null) ?: store.eqB
 }
 
-// With only A and B set it just runs. With more points set, ask which pair.
-internal fun MainActivity.choosePath() {
-    val set = ('A'..'I').filter { pointOf(it) != null && (it <= 'B' || !off(it)) }
-    if (set.none { it > 'B' }) {
-        analyze()
-        return
-    }
-    val pairs = set.flatMapIndexed { i, x -> set.drop(i + 1).map { x to it } }
-    AlertDialog.Builder(this)
-        .setTitle("Check which path?")
-        .setItems(pairs.map { "${it.first} \u2194 ${it.second}" }.toTypedArray()) { _, n -> analyze(pairs[n].first, pairs[n].second) }
-        .setNegativeButton("Cancel", null)
-        .show()
-}
-
 internal fun MainActivity.pointOf(c: Char) = when (c) { 'A' -> map.a; 'B' -> map.b; else -> map.extra[c] }
 
 private fun MainActivity.saveExtras() {
@@ -86,7 +71,7 @@ private fun MainActivity.radioButton(c: Char): android.widget.Button {
         } else if (name == null) chooseRadio(c)
         else AlertDialog.Builder(this)
             .setTitle("$c: $name")
-            .setItems(arrayOf("Check path from me to $c", "Change radio")) { _, i -> if (i == 0) analyze('A', c) else chooseRadio(c) }
+            .setItems(arrayOf("Check path from me to $c", "Change radio")) { _, i -> if (i == 0) { pathSpots = emptyList(); analyze('A', c) } else chooseRadio(c) }
             .setNegativeButton("Cancel", null)
             .show()
     }
@@ -179,32 +164,3 @@ internal fun MainActivity.renderPath() {
     for (r in shown()) pathBox.addView(row(radioButton(letters(r)[0]), radioButton(letters(r)[1])))
 }
 
-// A colored path line for every pair of placed radios. The weaker direction sets the color.
-internal fun MainActivity.allLinks(): List<LinkLine> {
-    val spots = ('A'..'I').mapNotNull { c -> pointOf(c)?.takeIf { c <= 'B' || !off(c) }?.let { c to it } }.toMutableList()
-    lastLoc?.let { m -> if (spots.none { Geo.dist(it.second[0], it.second[1], m.latitude, m.longitude) < 30 }) spots.add('A' to doubleArrayOf(m.latitude, m.longitude)) }
-    val out = ArrayList<LinkLine>()
-    for (i in spots.indices) for (j in i + 1 until spots.size) {
-        val (c1, p) = spots[i]
-        val (c2, q) = spots[j]
-        val d = Geo.dist(p[0], p[1], q[0], q[1])
-        val z = if (d < 15000) 12 else 11
-        val brg = Geo.bearing(p[0], p[1], q[0], q[1])
-        val n = (d / 300).toInt().coerceAtLeast(2)
-        val tiles = (0..n).map { k ->
-            val at = if (k == n) q else Geo.dest(p[0], p[1], brg, d * k / n)
-            val t = dem.tileOf(at[0], at[1], z)
-            Triple(z, t.first, t.second)
-        }.toSet()
-        say("Checking path $c1 to $c2...")
-        if (dem.prefetch(tiles) { _, _ -> } > 0) continue
-        val r = Prop.analyze(link(c1, c2), p[0], p[1], q[0], q[1]) { la, lo -> dem.elev(la, lo, z).let { if (it.isNaN()) 0.0 else it } }
-        out.add(LinkLine(p[0], p[1], q[0], q[1], minOf(r.marginAB, r.marginBA)))
-    }
-    // "me" is the first spot: A, or my own position
-    if (spots.firstOrNull()?.first != 'A') return out
-    val me = spots[0].second
-    fun mine(l: LinkLine) = (l.la1 == me[0] && l.lo1 == me[1])
-    val reached = out.filter { mine(it) && it.margin >= 0 }.map { it.la2 to it.lo2 }.toSet() + (me[0] to me[1])
-    return out.map { LinkLine(it.la1, it.lo1, it.la2, it.lo2, it.margin, (it.la1 to it.lo1) !in reached || (it.la2 to it.lo2) !in reached) }
-}

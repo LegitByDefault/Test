@@ -74,6 +74,7 @@ class MainActivity : Activity() {
     internal lateinit var pathBox: LinearLayout
     private lateinit var btnChannel: Button
     private var mapRotate = false
+    internal var pathSpots: List<Spot> = emptyList()
     internal var busy = false
         set(v) {
             field = v
@@ -767,7 +768,7 @@ class MainActivity : Activity() {
                 val res = Prop.analyze(link, a[0], a[1], b[0], b[1], elev)
                 val named = summary(res, link).replace("A\u2192B", "$c1\u2192$c2").replace("B\u2192A", "$c2\u2192$c1")
                 val txt = named + if (failed > 0) "\nWarning: $failed terrain tiles are missing (counted as sea level). Connect once, or download this area in Offline maps." else ""
-                val pairLinks = allLinks()
+                val pairLinks = pairLines(if (pathSpots.size >= 2) pathSpots else spots().filter { it.key == c1.toString() || it.key == c2.toString() })
                 runOnUiThread {
                     profile.res = res
                     showProfileView()

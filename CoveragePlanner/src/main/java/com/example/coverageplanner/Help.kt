@@ -18,7 +18,7 @@ private const val QUICK = """QUICK START
 2. SET GPS puts you (A) on your location. SET RADIO steps through radios not yet placed: pick one, tap the map. SET MK places markers, SET RTE route points.
 3. ENTER GPS types or pastes coordinates for the radio shown on SET RADIO.
 4. Tap an empty radio button to choose its radio. It then locks. CHANNEL is under MORE.
-Lines join every placed radio, including your GPS position. After PATH ANALYSIS each line is colored: green reliable, yellow marginal, red no path, blue can talk to each other but not both are in your range.
+PATH ANALYSIS draws lines only between the radios you tick (or ALL RADIOS): green solid, yellow marginal, red no path, blue they can talk but not both are in your range.
 The N button unlocks the map so it turns with you, and locks it north up again.
 5. PATH ANALYSIS shows the ground between two points and a verdict.
 6. RUN COVERAGE MAP paints where a radio can be heard. Dark shade is reliable, light shade is usable: purple for the first point, pink for the second, then purple and turquoise, then orange and turquoise."""
@@ -70,7 +70,7 @@ CAN TWO RADIOS TALK?
 4. Tap PATH ANALYSIS. With more than two points, pick the pair. Read the verdict and margins. If a ridge blocks the path, a pulsing red ! appears on the map; tap it for options.
 
 WHERE CAN THIS RADIO BE HEARD?
-1. Tap COVERAGE and choose ME, a placed point or ALL. No points or path analysis needed for ME. The Two-way switch is in the same popup.
+1. Tap COVERAGE and tick the radios, or ALL RADIOS. ME needs no points or path analysis. Two-way is a tick box in the same popup.
 2. Tap RADIUS to choose Auto or a number.
 3. Tap RUN COVERAGE MAP. Dark shade is reliable, light shade is usable: purple for the first point, pink for the second, then purple and turquoise, then orange and turquoise. Switch the map to Satellite to judge trees and buildings the model can't see.
 
