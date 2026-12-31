@@ -267,7 +267,7 @@ class MainActivity : Activity() {
         map.onPick = { kind, m ->
             if (kind != null) {
                 picked = kind[0]
-                if (kind[0] <= 'B') showPointDialog(kind) else Toast.makeText(this, "Point $kind selected. COPY copies it.", Toast.LENGTH_SHORT).show()
+                showRadioMarker(kind[0])
             } else if (m != null) showMarkerEditor(m, m.lat, m.lon)
         }
 

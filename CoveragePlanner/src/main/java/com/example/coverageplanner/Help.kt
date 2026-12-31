@@ -19,6 +19,7 @@ private const val QUICK = """QUICK START
 3. ENTER GPS types or pastes coordinates for the radio shown on SET RADIO.
 4. Tap an empty radio button to choose its radio. It then locks. CHANNEL is under MORE.
 PATH ANALYSIS draws lines only between the radios you tick (or ALL RADIOS): green solid, yellow marginal, red no path, blue they can talk but not both are in your range.
+To remove a radio: tap its spot on the map, or MORE, RESET / CLEAR, Clear a radio. Turning a radio button off also removes its spot.
 The N button unlocks the map so it turns with you, and locks it north up again.
 5. PATH ANALYSIS shows the ground between two points and a verdict.
 6. RUN COVERAGE MAP paints where a radio can be heard. Dark shade is reliable, light shade is usable: purple for the first point, pink for the second, then purple and turquoise, then orange and turquoise."""

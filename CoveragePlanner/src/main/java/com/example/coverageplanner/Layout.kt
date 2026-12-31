@@ -79,7 +79,7 @@ private fun MainActivity.radioButton(c: Char): android.widget.Button {
     b.alpha = if (off(c)) 0.4f else 1f
     b.setOnLongClickListener {
         lp().edit().putBoolean("off$c", true).apply()
-        if (target == c) target = ' '
+        clearRadio(c)
         renderPath()
         true
     }
@@ -164,3 +164,55 @@ internal fun MainActivity.renderPath() {
     for (r in shown()) pathBox.addView(row(radioButton(letters(r)[0]), radioButton(letters(r)[1])))
 }
 
+
+// Takes one radio's spot off the map, along with anything drawn from it.
+internal fun MainActivity.clearRadio(c: Char) {
+    when (c) {
+        'A' -> map.a = null
+        'B' -> map.b = null
+        else -> {
+            map.extra.remove(c)
+            saveExtras()
+        }
+    }
+    if (target == c) target = ' '
+    pathSpots = emptyList()
+    clearCoverage()
+    pointsChanged()
+    renderPath()
+}
+
+internal fun MainActivity.showRadioMarker(c: Char) {
+    val items = mutableListOf("Clear $c from the map", "Copy location")
+    if (c <= 'B') items.add("Details")
+    AlertDialog.Builder(this)
+        .setTitle(if (c == 'A') "A (me)" else "$c: " + eq(radioName(c)).name)
+        .setItems(items.toTypedArray()) { _, i ->
+            when (i) {
+                0 -> clearRadio(c)
+                1 -> copyPoint(c)
+                else -> showPointDialog(c.toString())
+            }
+        }
+        .setNegativeButton("Cancel", null)
+        .show()
+}
+
+internal fun MainActivity.chooseClear() {
+    val set = ('A'..'I').filter { pointOf(it) != null }
+    if (set.isEmpty()) {
+        android.widget.Toast.makeText(this, "No radios on the map", android.widget.Toast.LENGTH_SHORT).show()
+        return
+    }
+    AlertDialog.Builder(this)
+        .setTitle("Clear which radio?")
+        .setItems((set.map { if (it == 'A') "A (me)" else "$it: " + eq(radioName(it)).name } + "All of them").toTypedArray()) { _, i ->
+            if (i < set.size) clearRadio(set[i]) else {
+                clearCoverage()
+                clearPoints()
+                renderPath()
+            }
+        }
+        .setNegativeButton("Cancel", null)
+        .show()
+}
