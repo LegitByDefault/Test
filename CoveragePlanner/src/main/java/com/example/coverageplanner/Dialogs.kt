@@ -85,12 +85,26 @@ internal fun MainActivity.showSettings() {
     bNorth.setOnClickListener { store.trueNorth = !store.trueNorth; upd() }
     bFmt.setOnClickListener { store.coordFmt = (store.coordFmt + 1) % Coords.formatNames.size; upd() }
     upd()
+    // one tap sets the allowance for what's around you; the box below still takes any number
+    val places = listOf("OPEN" to 6.0, "TOWN" to 12.0, "WOODS" to 16.0)
+    val bPlace = button("") {}
+    fun placeLabel(db: Double) {
+        bPlace.text = "Surroundings: " + (places.firstOrNull { it.second == db }?.first ?: "CUSTOM")
+    }
     val fSens = input("dBm", store.sens.toString(), 1)
     val fClut = input("dB", store.clutter.toString(), 1)
     val fFade = input("dB", store.fade.toString(), 1)
     c.addView(bUnits)
     c.addView(bNorth)
     c.addView(bFmt)
+    placeLabel(store.clutter)
+    bPlace.setOnClickListener {
+        val now = places.indexOfFirst { it.second == num(fClut, store.clutter) }
+        val next = places[(now + 1) % places.size]
+        fClut.setText(next.second.toString())
+        placeLabel(next.second)
+    }
+    c.addView(bPlace)
     c.addView(label("Receiver sensitivity (dBm). Lower = hears weaker signals. Typical handheld: -115 to -120."))
     c.addView(fSens)
     c.addView(label("Trees / buildings / body allowance (dB). More in forest and town, less in open country."))
@@ -104,6 +118,7 @@ internal fun MainActivity.showSettings() {
         store.resetSettings()
         fSens.setText(store.sens.toString())
         fClut.setText(store.clutter.toString())
+        placeLabel(store.clutter)
         fFade.setText(store.fade.toString())
         upd()
     })

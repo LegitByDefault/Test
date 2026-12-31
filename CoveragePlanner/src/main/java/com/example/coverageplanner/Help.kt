@@ -156,7 +156,7 @@ The app uses free terrain data at roughly 20 to 40 meters of detail (coarser for
 \u2022 Free-space loss, or ground-reflection loss for low antennas, whichever is larger. How high an antenna really stands above its surroundings counts, not just its height above its own ground.
 \u2022 Knife-edge diffraction over ridges that rise above the line of sight (up to three ridges).
 \u2022 The earth's curve with the standard 4/3 earth radius.
-\u2022 A flat allowance for trees, buildings and your body (Settings, 6 dB to start).
+\u2022 A flat allowance for trees, buildings and your body. SETTINGS, Surroundings: OPEN (6 dB), TOWN (12 dB) or WOODS (16 dB).\n\u2022 Stock handheld antennas are weak: the built-in handheld uses -4 dBi. Use about -4 for your own stock antenna.
 \u2022 Your radio's power, antenna gain, cable loss, and the receiver's sensitivity.
 
 The dark shade means at least the reliable margin above the receiver's limit (10 dB to start). The light shade means above the limit but without much cushion.

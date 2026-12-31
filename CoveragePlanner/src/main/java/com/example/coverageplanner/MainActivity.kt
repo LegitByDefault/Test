@@ -49,7 +49,7 @@ class MainActivity : Activity() {
     private lateinit var btnBase: Button
 
     internal val builtin = listOf(
-        Equip("Handheld 5 W", 5.0, 1.8, 0.0),
+        Equip("Handheld 5 W", 5.0, 1.8, -4.0),
         Equip("5 W + pack whip", 5.0, 1.5, 2.0),
         Equip("Manpack 20 W, pack whip", 20.0, 1.9, 2.0),
         Equip("Manpack 50 W, tall whip", 50.0, 2.4, 3.0),
