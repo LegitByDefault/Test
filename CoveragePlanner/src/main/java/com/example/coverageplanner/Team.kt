@@ -463,7 +463,9 @@ internal fun MainActivity.showMemberDialog(m: Member) {
         store.saveMarks(marks)
         pushMarks()
     })
-    d = dialog("Teammate", c, "Close")
+    c.addView(button("Send a message") { d.dismiss(); writeMessage(m.id, m.name) })
+    if (m.id.startsWith("near:")) c.addView(button("Block") { d.dismiss(); Chat.block(this, m.id) })
+    d = dialog(if (m.id.startsWith("near:")) "Nearby user" else "Teammate", c, "Close")
 }
 
 // ---------- radio rules ----------

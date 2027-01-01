@@ -64,6 +64,9 @@ Hold SET GPS and enter a code. 1234: a thank-you message.
 2468: a table of keys and their press-and-hold functions. Tap a key to set it.
 0000: then hold any key to set it from a short list.
 
+NEARBY AND MESSAGES
+TOOLS, Nearby and messages. Nearby shows your exact position to strangers using the app, as it does theirs to you (gray dots). It's off each time you open the app. Tap a dot or a name to message or block. Messages need signal and both apps open; team messages need Team sharing running. Treat nearby messages as public.
+
 SECONDARY KEYS
 Tap functions in the order you want them to run, then Save. Blue is what a tap does; red, under it, is what holding does. SET GPS and the radio buttons keep their own hold.
 

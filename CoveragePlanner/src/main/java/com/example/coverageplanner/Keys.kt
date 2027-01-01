@@ -33,6 +33,7 @@ private val FNS = listOf(
     Fn("codeplugs", "Code plugs") { showProfiles() },
     Fn("files", "Files & Backup") { showFolder() },
     Fn("team", "Team sharing") { showTeamShare() },
+    Fn("nearby", "Nearby and messages") { showNearby() },
     Fn("whatif", "Antenna what-if") { showWhatIf() },
     Fn("beacon", "Send position by radio") { showBeacon() },
     Fn("help", "Help") { showHelp() },

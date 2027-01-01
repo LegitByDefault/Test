@@ -493,7 +493,7 @@ class MainActivity : Activity() {
     }
 
     internal fun pushMembers() {
-        map.members = TeamNet.members.values.toList() + rfMembers.values.toList()
+        map.members = TeamNet.members.values.toList() + rfMembers.values.toList() + Chat.others()
         map.invalidate()
     }
 
@@ -695,6 +695,7 @@ class MainActivity : Activity() {
         startCompass()
         startLocUpdates()
         resumeTeam()
+        Chat.sync(this)
     }
 
     private fun clearTempMaps() {
@@ -703,7 +704,11 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        if (isFinishing) clearTempMaps()
+        if (isFinishing) {
+            clearTempMaps()
+            Chat.stopNearby()
+            Chat.app = null
+        }
         super.onDestroy()
     }
 

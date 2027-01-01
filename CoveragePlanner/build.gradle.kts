@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.coverageplanner"
         minSdk = 34
         targetSdk = 34
-        versionCode = 47
-        versionName = "7.3"
+        versionCode = 48
+        versionName = "7.4"
     }
 
     signingConfigs {

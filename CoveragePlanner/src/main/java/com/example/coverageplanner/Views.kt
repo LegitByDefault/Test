@@ -398,7 +398,7 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
             val stale = age > 5 * 60000L
             dot.color = Color.WHITE
             c.drawCircle(x, y, 21f, dot)
-            dot.color = if (stale) Color.GRAY else Color.HSVToColor(floatArrayOf((Math.abs(m.id.hashCode()) % 360).toFloat(), 0.75f, 0.85f))
+            dot.color = if (stale || m.id.startsWith("near:")) Color.GRAY else Color.HSVToColor(floatArrayOf((Math.abs(m.id.hashCode()) % 360).toFloat(), 0.75f, 0.85f))
             c.drawCircle(x, y, 18f, dot)
             txt.textAlign = Paint.Align.CENTER
             c.drawText(m.name.take(1).uppercase(), x, y + txt.textSize * 0.35f, txt)

@@ -64,12 +64,17 @@ internal fun MainActivity.showTools() {
         "Import GPX" to "Load a GPX file",
         "Team sharing" to "Live positions over the internet",
         "Position sharing over the radio" to "GMRS, MURS or ham, no signal needed",
-        "Radio rules" to "Read before sharing over the air"
+        "Radio rules" to "Read before sharing over the air",
+        "Nearby and messages" to "Message your team or people nearby"
     )
     val heads = mapOf(0 to "ROUTE", 3 to "LINKS", 6 to "TRIP AND FILES", 10 to "TEAM")
     val c = vbox()
     var menu: AlertDialog? = null
     fun run(i: Int) {
+        if (i == 13) {
+            showNearby()
+            return
+        }
         if (testLoc && i >= 10 && i <= 11) {
             android.widget.Toast.makeText(this, "Sharing is off in TEST LOC", android.widget.Toast.LENGTH_SHORT).show()
             return
