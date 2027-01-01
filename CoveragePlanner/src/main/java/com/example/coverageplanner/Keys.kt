@@ -108,13 +108,7 @@ internal fun MainActivity.keyHeld(k: Key): Boolean {
     if (isRadio(id)) heldLetter = id[0]
     if (assigningKey) {
         assigningKey = false
-        // the short list: a few everyday functions, then the ones you use most
-        val used = uses().all.entries.sortedByDescending { it.value as Int }.mapNotNull { e ->
-            FNS.firstOrNull { it.name.equals(e.key.trimEnd(':'), true) }
-        }
-        val common = listOf("run", "path", "covfrom", "radius", "addrep", "channel", "settings").mapNotNull { i -> FNS.firstOrNull { it.id == i } }
-        val radio = if (isRadio(id)) FNS.filter { it.id.startsWith("this") } else emptyList()
-        pickFns(id, (radio + used.take(4) + common).filter { fits(it, id) }.distinct(), true)
+        pickShort(id)
         return true
     }
     val list = assigned(id)
@@ -209,4 +203,17 @@ internal fun MainActivity.coverageMovedUp(): Boolean {
     val up = KEYS.filter { isRadio(it) || it in listOf("SET MK", "SET RTE", "SET RADIO", "ENTER GPS", "Radio +") }
     val have = up.flatMap { assigned(it) }.map { it.id }.toSet()
     return have.containsAll(listOf("path", "covfrom", "radius", "run"))
+}
+
+// The short list: Coverage and Radius, then everyday functions and the ones used most.
+internal fun MainActivity.pickShort(id: String) {
+    assigningKey = false
+    if (isRadio(id)) heldLetter = id[0]
+    val used = uses().all.entries.sortedByDescending { it.value as Int }.mapNotNull { e ->
+        FNS.firstOrNull { it.name.equals(e.key.trimEnd(':'), true) }
+    }
+    fun byId(vararg ids: String) = ids.mapNotNull { i -> FNS.firstOrNull { it.id == i } }
+    val radio = if (isRadio(id)) byId("thispath", "thiscov") else emptyList()
+    val list = radio + byId("covfrom", "radius", "run", "path", "addrep", "channel", "settings") + used.take(4)
+    pickFns(id, list.filter { fits(it, id) }.distinct(), true)
 }

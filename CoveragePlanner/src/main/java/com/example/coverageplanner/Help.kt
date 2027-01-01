@@ -68,7 +68,7 @@ NEARBY AND MESSAGES
 TOOLS, Nearby and messages. Nearby shows your exact position to strangers using the app, as it does theirs to you (gray dots). It's off each time you open the app, unless you tick Remember my choice. Tap a dot or a name to message or block. Messages need signal and both apps open; team messages need Team sharing running. Treat nearby messages as public.
 
 SECONDARY KEYS
-Tap functions in the order you want them to run, then Save. Blue is what a tap does; red, under it, is what holding does. SET GPS keeps its own hold. A radio button with no hold job is removed by holding it; with one, remove it from its tap menu. Radio keys can run a path check or coverage for that radio. If PATH ANALYSIS, COVERAGE, RADIUS and RUN COVERAGE MAP are all hold jobs on LOCATIONS & USERS keys, the COVERAGE section hides.
+Tap functions in the order you want them to run, then Save. Blue is what a tap does; red, under it, is what holding does. Tap a radio button to set its hold function. SET GPS keeps its own hold. A radio button with no hold job is removed by holding it; with one, remove it from its tap menu. Radio keys can run a path check or coverage for that radio. If PATH ANALYSIS, COVERAGE, RADIUS and RUN COVERAGE MAP are all hold jobs on LOCATIONS & USERS keys, the COVERAGE section hides.
 
 FILES AND BACKUP
 Help, Files & Backup: choose a folder. Settings, markers, code plugs, exports and offline maps are then saved there. After reinstalling, choose the same folder and tap Restore from folder.

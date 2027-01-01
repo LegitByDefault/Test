@@ -58,6 +58,7 @@ private fun MainActivity.chooseRadio(c: Char) {
             if (c == 'B') store.eqB = names[i]
             renderPath()
         }
+        .setNeutralButton("Set hold function") { _, _ -> pickShort("$c:") }
         .setNegativeButton("Cancel", null)
         .show()
 }
@@ -68,13 +69,15 @@ private fun MainActivity.radioButton(c: Char): android.widget.Button {
         if (off(c)) {
             lp().edit().putBoolean("off$c", false).apply()
             renderPath()
-        } else if (name == null) chooseRadio(c)
+        } else if (assigningKey) pickShort("$c:")
+        else if (name == null) chooseRadio(c)
         else AlertDialog.Builder(this)
             .setTitle("$c: $name")
-            .setItems(arrayOf("Check path from me to $c", "Change radio", "Remove from keypad")) { _, i ->
+            .setItems(arrayOf("Set hold function", "Check path from me to $c", "Change radio", "Remove from keypad")) { _, i ->
                 when (i) {
-                    0 -> { pathSpots = emptyList(); analyze('A', c) }
-                    1 -> chooseRadio(c)
+                    0 -> pickShort("$c:")
+                    1 -> { pathSpots = emptyList(); analyze('A', c) }
+                    2 -> chooseRadio(c)
                     else -> removeRadio(c)
                 }
             }
