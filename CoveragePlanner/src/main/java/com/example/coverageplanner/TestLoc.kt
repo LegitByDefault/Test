@@ -56,22 +56,27 @@ private fun Context.snapshot() {
     e.commit()
 }
 
+private fun Context.saved(f: String): HashMap<String, Any?>? {
+    val o = JSONObject(box().getString(f, null) ?: return null)
+    val old = HashMap<String, Any?>()
+    for (k in o.keys()) {
+        val a = o.getJSONArray(k)
+        old[k] = when (a.getString(0)) {
+            "b" -> a.getBoolean(1)
+            "i" -> a.getInt(1)
+            "l" -> a.getLong(1)
+            "f" -> a.getDouble(1).toFloat()
+            "s" -> a.getString(1)
+            else -> a.getJSONArray(1).let { l -> (0 until l.length()).map { l.getString(it) }.toSet() }
+        }
+    }
+    return old
+}
+
 // Also runs at startup, so closing the app mid-test can't leave test changes behind.
 internal fun Context.restoreSandbox() {
     for (f in FILES) {
-        val o = JSONObject(box().getString(f, null) ?: continue)
-        val old = HashMap<String, Any?>()
-        for (k in o.keys()) {
-            val a = o.getJSONArray(k)
-            old[k] = when (a.getString(0)) {
-                "b" -> a.getBoolean(1)
-                "i" -> a.getInt(1)
-                "l" -> a.getLong(1)
-                "f" -> a.getDouble(1).toFloat()
-                "s" -> a.getString(1)
-                else -> a.getJSONArray(1).let { l -> (0 until l.length()).map { l.getString(it) }.toSet() }
-            }
-        }
+        val old = saved(f) ?: continue
         put(f, old, old.keys + file(f).all.keys)
     }
     box().edit().clear().commit()
@@ -88,6 +93,12 @@ internal fun MainActivity.askDevCode() {
         typed = if (k == "CLEAR") "" else if (k == "\u232b") typed.dropLast(1) else typed + k
         dots.text = (0 until 4).joinToString(" ") { if (it < typed.length) "\u25cf" else "_" }
         if (typed.length < 4) return
+        if (typed == "1234") {
+            thankYou()
+            typed = ""
+            dots.text = "_ _ _ _"
+            return
+        }
         val hash = java.security.MessageDigest.getInstance("SHA-256").digest(typed.toByteArray()).joinToString("") { "%02x".format(it) }
         if (hash == GATE) {
             d?.dismiss()
@@ -120,22 +131,88 @@ private fun MainActivity.enterTestLoc() {
     renderPath()
 }
 
+private fun MainActivity.thankYou() {
+    val t = dialog("Thank you!", label("Thank you for using Coverage Planner!", 18f), "Close")
+    window.decorView.postDelayed({ if (t.isShowing) t.dismiss() }, 5000)
+}
+
+private fun objects(json: Any?): LinkedHashMap<String, JSONObject> {
+    val a = org.json.JSONArray(json as? String ?: "[]")
+    val out = LinkedHashMap<String, JSONObject>()
+    for (i in 0 until a.length()) a.optJSONObject(i)?.let { out[it.optString("i", it.toString())] = it }
+    return out
+}
+
+// One tick box for each thing that changed in the sandbox.
 internal fun MainActivity.leaveTestLoc() {
-    val names = arrayOf("My position", "Other radios", "Markers, repeaters and route", "Settings, channel and code plugs")
-    val on = BooleanArray(4)
+    val now = FILES.associateWith { HashMap<String, Any?>(file(it).all) }
+    val old = FILES.associateWith { saved(it) ?: HashMap() }
+    val testA = map.a
+    val testB = map.b
+    val shading = map.overlays
+    val lines = map.links
+    val spots = pathSpots
+    val names = ArrayList<String>()
+    val apply = ArrayList<() -> Unit>()
+    val after = ArrayList<() -> Unit>()
+    fun item(name: String, run: () -> Unit) {
+        names.add(name)
+        apply.add(run)
+    }
+    fun copy(f: String, keys: List<String>) = put(f, now.getValue(f), keys.toSet())
+    fun changed(f: String) = (now.getValue(f).keys + old.getValue(f).keys).filter { now.getValue(f)[it] != old.getValue(f)[it] }
+
+    if (shading.isNotEmpty()) item("Coverage map on screen") { after.add { map.overlays = shading } }
+    if (lines.isNotEmpty()) item("Path lines on screen") { after.add { map.links = lines; pathSpots = spots } }
+    if (testA?.toList() != savedA?.toList()) item("My position") { savedA = testA }
+
+    val radioKeys = (changed("planner").filter { group("planner", it) == 1 } + changed("layout").filter { group("layout", it) == 1 })
+    for (c in 'A'..'I') {
+        val inPlanner = radioKeys.filter { it == "eq$c" }
+        val inLayout = radioKeys.filter { it == "radio$c" || it == "off$c" || it == "pt$c" || it == "name$c" }
+        val movedB = c == 'B' && testB?.toList() != savedB?.toList()
+        if (inPlanner.isEmpty() && inLayout.isEmpty() && !movedB) continue
+        item(if (c == 'A') "My radio and name" else "Radio $c") {
+            copy("planner", inPlanner)
+            copy("layout", inLayout + "rows")
+            if (movedB) savedB = testB
+        }
+    }
+
+    for (k in changed("planner").filter { group("planner", it) == 2 }) {
+        if (k.startsWith("route")) {
+            item("Route") { copy("planner", listOf(k)) }
+            continue
+        }
+        val was = objects(old.getValue("planner")[k])
+        val isNow = objects(now.getValue("planner")[k])
+        val kind = if (k.startsWith("mark")) "marker" else "repeater"
+        for (id in was.keys + isNow.keys) {
+            val before = was[id]
+            val test = isNow[id]
+            if (before?.toString() == test?.toString()) continue
+            val verb = if (before == null) "New" else if (test == null) "Deleted" else "Changed"
+            item("$verb $kind: " + (test ?: before)!!.optString("n", "unnamed")) {
+                val cur = objects(file("planner").getString(k, "[]"))
+                if (test == null) cur.remove(id) else cur[id] = test
+                file("planner").edit().putString(k, org.json.JSONArray(cur.values.toList()).toString()).commit()
+            }
+        }
+    }
+
+    val friendly = mapOf("fIdx" to "Channel", "radiusKm" to "Radius", "units" to "Units", "clutter" to "Surroundings",
+        "teamName" to "My map name", "covFrom" to "Coverage choice", "covTwo" to "Two-way coverage")
+    for (f in listOf("planner", "layout")) for (k in changed(f).filter { group(f, it) == 3 && !it.startsWith("map") })
+        item(friendly[k] ?: "Setting: $k") { copy(f, listOf(k)) }
+    if (changed("codeplugs").isNotEmpty()) item("Code plugs") { copy("codeplugs", changed("codeplugs")) }
+
+    val on = BooleanArray(names.size)
     fun finish() {
-        val a = map.a
-        val b = map.b
-        val tested = FILES.associateWith { HashMap<String, Any?>(file(it).all) }
         restoreSandbox()
         testLoc = false
-        // copy back only what was ticked
-        for (f in FILES) {
-            val keys = (tested.getValue(f).keys + file(f).all.keys).filter { on[group(f, it)] }.toSet()
-            put(f, tested.getValue(f), keys)
-        }
-        map.a = if (on[0]) a else savedA
-        map.b = if (on[1]) b else savedB
+        for (i in on.indices) if (on[i]) apply[i]()
+        map.a = savedA
+        map.b = savedB
         map.extra.clear()
         loadExtras()
         marks = store.marks()
@@ -149,13 +226,14 @@ internal fun MainActivity.leaveTestLoc() {
         loadChannels()
         pointsChanged()
         refresh()
+        after.forEach { it() }
+        map.invalidate()
         autoSave()
     }
-    AlertDialog.Builder(this)
-        .setTitle("Leave TEST LOC. Keep what?")
-        .setMultiChoiceItems(names, on) { _, i, v -> on[i] = v }
-        .setPositiveButton("Keep ticked") { _, _ -> finish() }
-        .setNeutralButton("Discard all") { _, _ -> on.fill(false); finish() }
+    val d = AlertDialog.Builder(this).setTitle(if (names.isEmpty()) "Leave TEST LOC? Nothing changed." else "Leave TEST LOC. Keep what?")
+    if (names.isNotEmpty()) d.setMultiChoiceItems(names.toTypedArray(), on) { _, i, v -> on[i] = v }
+    d.setPositiveButton(if (names.isEmpty()) "Leave" else "Keep ticked") { _, _ -> finish() }
+        .setNeutralButton(if (names.isEmpty()) null else "Discard all") { _, _ -> on.fill(false); finish() }
         .setNegativeButton("Stay", null)
         .show()
 }

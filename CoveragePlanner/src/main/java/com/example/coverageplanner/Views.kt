@@ -94,6 +94,35 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
 
     var overlays: List<Ov> = emptyList()
     var highlight = ""
+    var names: Map<Char, String> = emptyMap()
+        set(v) {
+            field = v
+            invalidate()
+        }
+
+    // Names sit above each radio and stay upright when the map turns.
+    private fun drawNames(c: Canvas) {
+        val d = resources.displayMetrics.density
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.textSize = 14 * d
+        p.textAlign = Paint.Align.CENTER
+        p.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        for ((ch, name) in names) {
+            val at = when (ch) { 'A' -> a; 'B' -> b; else -> extra[ch] } ?: continue
+            val x = sx(at[1])
+            val y = sy(at[0])
+            c.save()
+            c.rotate(turn, x, y)
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = 4 * d
+            p.color = Color.BLACK
+            c.drawText(name, x, y - 30 * d, p)
+            p.style = Paint.Style.FILL
+            p.color = Color.WHITE
+            c.drawText(name, x, y - 30 * d, p)
+            c.restore()
+        }
+    }
         set(v) {
             field = v
             postInvalidate()
@@ -407,6 +436,7 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
         }
         marker(c, pa, "A", Color.rgb(40, 180, 70))
         marker(c, pb, "B", Color.rgb(210, 50, 50))
+        drawNames(c)
         c.restore()
     }
 

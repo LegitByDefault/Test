@@ -131,6 +131,7 @@ private fun MainActivity.enterGps(c: Char) {
 }
 
 internal fun MainActivity.renderPath() {
+    map.names = ('A'..'I').mapNotNull { c -> nameOf(c).takeIf { it.isNotEmpty() }?.let { c to it } }.toMap()
     pathBox.removeAllViews()
     val mk = btn { target = if (target == 'M') ' ' else 'M'; renderPath() }
     mk.text = if (target == 'M') "SET MK \u25cf" else "SET MK"
@@ -183,6 +184,7 @@ internal fun MainActivity.clearRadio(c: Char) {
         else -> {
             map.extra.remove(c)
             saveExtras()
+            lp().edit().remove("name$c").apply()
         }
     }
     if (target == c) target = ' '
@@ -194,14 +196,16 @@ internal fun MainActivity.clearRadio(c: Char) {
 
 internal fun MainActivity.showRadioMarker(c: Char) {
     highlightCoverage(c)
-    val items = mutableListOf("Clear $c from the map", "Copy location")
+    val items = mutableListOf("Clear $c from the map", "Copy location", if (c == 'A') "Set my name" else "Set name")
     if (c <= 'B') items.add("Details")
+    val who = nameOf(c)
     AlertDialog.Builder(this)
-        .setTitle(if (c == 'A') "A (me)" else "$c: " + eq(radioName(c)).name)
+        .setTitle((if (who.isEmpty()) "" else "$who, ") + "$c: " + eq(radioName(c)).name)
         .setItems(items.toTypedArray()) { _, i ->
             when (i) {
                 0 -> clearRadio(c)
                 1 -> copyPoint(c)
+                2 -> askName(c)
                 else -> showPointDialog(c.toString())
             }
         }
@@ -243,4 +247,18 @@ internal fun MainActivity.highlightCoverage(c: Char) {
             map.invalidate()
         }
     }, 10000)
+}
+
+// My own name is the one team sharing uses, so there's only one to set.
+internal fun MainActivity.nameOf(c: Char): String = if (c == 'A') store.teamName else lp().getString("name$c", "") ?: ""
+
+private fun MainActivity.askName(c: Char) {
+    val e = android.widget.EditText(this)
+    e.setText(nameOf(c))
+    e.isSingleLine = true
+    dialog(if (c == 'A') "My name on the map" else "Name for $c", e, "Save", {
+        val n = e.text.toString().trim().take(20)
+        if (c == 'A') store.teamName = n else lp().edit().putString("name$c", n).apply()
+        renderPath()
+    }, "Cancel")
 }

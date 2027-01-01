@@ -56,7 +56,13 @@ TEAM POSITIONS
 TOOLS FOR LEARNING
 \u2022 A searchable glossary, a channel chart, and plain-language rules summaries, all in Help."""
 
-private const val HOWTO = """FILES AND BACKUP
+private const val HOWTO = """NAMES ON THE MAP
+Tap a radio's spot, then Set name (Set my name on your own). The name shows above it.
+
+CODES
+Hold SET GPS and enter a code. 1234: a thank-you message.
+
+FILES AND BACKUP
 Help, Files & Backup: choose a folder. Settings, markers, code plugs, exports and offline maps are then saved there. After reinstalling, choose the same folder and tap Restore from folder.
 
 REPORT A BUG
