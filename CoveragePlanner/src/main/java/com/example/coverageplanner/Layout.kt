@@ -137,8 +137,18 @@ internal fun MainActivity.renderPath() {
     val rte = btn { target = if (target == 'R') ' ' else 'R'; renderPath() }
     rte.text = if (target == 'R') "SET RTE \u25cf" else "SET RTE"
     // always this phone's own position, which is point A
-    val gps = btn { locate { loc -> setPoint('A', loc.latitude, loc.longitude, true); status.text = "A set to your location." } }
-    gps.text = "SET GPS"
+    val gps = btn {
+        if (testLoc) {
+            target = 'A'
+            status.text = "Tap the map to move yourself."
+            renderPath()
+        } else locate { loc -> setPoint('A', loc.latitude, loc.longitude, true); status.text = "A set to your location." }
+    }
+    gps.text = if (testLoc) "TEST LOC" else "SET GPS"
+    gps.setOnLongClickListener {
+        if (testLoc) leaveTestLoc() else askDevCode()
+        true
+    }
     pathBox.addView(row(mk, rte, gps))
     val letter = target in 'A'..'I'
     val set = btn {

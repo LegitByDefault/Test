@@ -189,6 +189,8 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         installCrashLogger()
         Net.start(this)
+        restoreSandbox()
+        testLoc = false
         store = Store(this)
         loadChannels()
         val sp0 = getSharedPreferences("planner", MODE_PRIVATE)

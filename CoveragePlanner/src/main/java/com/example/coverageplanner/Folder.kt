@@ -45,7 +45,7 @@ private val saver = java.util.concurrent.Executors.newSingleThreadExecutor()
 private fun Context.autoOn() = folder() != null && folderPrefs().getBoolean("auto", true)
 
 internal fun Context.autoSave(maps: Boolean = false) {
-    if (!autoOn()) return
+    if (!autoOn() || testLoc) return
     saver.execute {
         try {
             writeSettings()

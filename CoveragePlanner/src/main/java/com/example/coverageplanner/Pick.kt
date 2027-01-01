@@ -86,6 +86,26 @@ internal fun MainActivity.pairLines(sel: List<Spot>): List<LinkLine> {
         }
     }
     val reached = margins.filter { it.first.key == "A" && it.third >= 0 }.map { it.second.key }.toSet() + "A"
+    if (sel.size > 2) runOnUiThread { map.postDelayed({ showResults(margins) }, 500) }
     val haveMe = sel.any { it.key == "A" }
     return margins.map { (p, q, m) -> LinkLine(p.lat, p.lon, q.lat, q.lon, m, haveMe && (p.key !in reached || q.key !in reached)) }
+}
+
+// Every pair in words. Tapping a pair of placed radios opens its graph.
+private fun MainActivity.showResults(found: List<Triple<Spot, Spot, Double>>) {
+    val items = found.map { (p, q, m) ->
+        val word = if (m < 0) "no" else if (m < store.fade) "marginal" else "good"
+        "${p.key.removePrefix("team:")} \u2013 ${q.key.removePrefix("team:")}:  $word  (%+.0f dB)".format(m)
+    }.toTypedArray()
+    android.app.AlertDialog.Builder(this)
+        .setTitle("Paths")
+        .setItems(items) { _, i ->
+            val (p, q, _) = found[i]
+            if (!p.key.startsWith("team:") && !q.key.startsWith("team:")) {
+                pathSpots = listOf(p, q)
+                analyze(p.radio, q.radio)
+            }
+        }
+        .setNegativeButton("Close", null)
+        .show()
 }
