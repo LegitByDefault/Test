@@ -1,0 +1,184 @@
+package com.example.coverageplanner
+
+import android.app.AlertDialog
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.Toast
+
+// Press-and-hold secondary functions, like the second legend on a radio key.
+private class Fn(val id: String, val name: String, val run: MainActivity.() -> Unit)
+
+private val FNS = listOf(
+    Fn("addrep", "Add repeater by hand") { showAddRepeater() },
+    Fn("reps", "Repeaters") { showRepeaters() },
+    Fn("marks", "Marker list") { showMarkerList() },
+    Fn("run", "Run coverage") { coverage() },
+    Fn("path", "Path analysis") { choosePath() },
+    Fn("channel", "Channel") { pickChannel() },
+    Fn("radius", "Radius") { showRadius() },
+    Fn("covfrom", "Coverage from") { showCoverageMode() },
+    Fn("copy", "Copy location") { copyPoint(picked) },
+    Fn("clearcov", "Clear coverage") { clearCoverage(); map.invalidate() },
+    Fn("clearradio", "Clear a radio") { chooseClear() },
+    Fn("reset", "Reset menu") { showReset() },
+    Fn("tools", "Tools") { showTools() },
+    Fn("offline", "Offline maps") { showOffline() },
+    Fn("settings", "Settings") { showSettings() },
+    Fn("myradios", "My radios") { showRadios() },
+    Fn("codeplugs", "Code plugs") { showProfiles() },
+    Fn("files", "Files & Backup") { showFolder() },
+    Fn("team", "Team sharing") { showTeamShare() },
+    Fn("whatif", "Antenna what-if") { showWhatIf() },
+    Fn("beacon", "Send position by radio") { showBeacon() },
+    Fn("help", "Help") { showHelp() },
+    Fn("glossary", "Glossary") { showGlossary() },
+    Fn("bug", "Bug report") { reportBug() }
+)
+
+private val KEYS = listOf(
+    "SET MK", "SET RTE", "SET RADIO", "ENTER GPS", "A:", "Radio +", "PATH ANALYSIS", "COVERAGE:", "RADIUS:", "RUN COVERAGE",
+    "MORE", "CHANNEL:", "COPY", "TOOLS", "MARKERS", "REPEATERS", "OFFLINE MAPS", "SETTINGS", "HELP", "RESET"
+)
+
+private fun idOf(text: CharSequence): String? {
+    val t = if (text.startsWith("LESS")) "MORE" else text.toString()
+    return KEYS.firstOrNull { t.startsWith(it) }
+}
+
+private fun Context.keys() = getSharedPreferences("keys", Context.MODE_PRIVATE)
+private fun Context.uses() = getSharedPreferences("keyuse", Context.MODE_PRIVATE)
+private fun Context.assigned(key: String) = (keys().getString(key, "") ?: "").split(",").mapNotNull { id -> FNS.firstOrNull { it.id == id } }
+
+internal var assigningKey = false
+
+internal class Key(context: Context) : Button(context) {
+    init {
+        setOnLongClickListener { (context as MainActivity).keyHeld(this) }
+    }
+
+    override fun performClick(): Boolean {
+        val id = idOf(text)
+        if (id != null) context.uses().edit().putInt(id, context.uses().getInt(id, 0) + 1).apply()
+        return super.performClick()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val set = idOf(text)?.let { context.assigned(it) }.orEmpty()
+        if (set.isEmpty()) return super.onDraw(canvas)
+        val d = resources.displayMetrics.density
+        canvas.save()
+        canvas.translate(0f, -7 * d)
+        super.onDraw(canvas)
+        canvas.restore()
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = Color.rgb(255, 82, 82)
+        p.textSize = 10 * d
+        p.textAlign = Paint.Align.CENTER
+        val full = set.joinToString(" + ") { it.name }
+        val fit = p.breakText(full, true, width - 14 * d, null)
+        canvas.drawText(if (fit < full.length) full.take((fit - 1).coerceAtLeast(0)) + "\u2026" else full, width / 2f, height - 9 * d, p)
+    }
+}
+
+private fun MainActivity.keyHeld(k: Key): Boolean {
+    val id = idOf(k.text) ?: return false
+    if (assigningKey) {
+        assigningKey = false
+        // the short list: a few everyday functions, then the ones you use most
+        val used = uses().all.entries.sortedByDescending { it.value as Int }.mapNotNull { e ->
+            FNS.firstOrNull { it.name.equals(e.key.trimEnd(':'), true) }
+        }
+        val common = listOf("run", "path", "addrep", "channel", "settings").mapNotNull { i -> FNS.firstOrNull { it.id == i } }
+        pickFns(id, (used.take(4) + common).distinct(), true)
+        return true
+    }
+    val list = assigned(id)
+    if (list.isEmpty()) return false
+    runInOrder(list, 0)
+    return true
+}
+
+// Each one waits for the previous popup or job to finish.
+private fun MainActivity.runInOrder(list: List<Fn>, i: Int) {
+    if (i >= list.size) return
+    list[i].run.invoke(this)
+    fun next() {
+        window.decorView.postDelayed({
+            if (window.decorView.hasWindowFocus() && !busy) runInOrder(list, i + 1) else next()
+        }, 500)
+    }
+    if (i + 1 < list.size) next()
+}
+
+private fun redraw(v: View) {
+    v.invalidate()
+    if (v is ViewGroup) for (i in 0 until v.childCount) redraw(v.getChildAt(i))
+}
+
+// Tap functions in the order they should run. Tap again to take one off.
+private fun MainActivity.pickFns(key: String, options: List<Fn>, asKeys: Boolean, done: () -> Unit = {}) {
+    val order = assigned(key).toMutableList()
+    val shown = (options + order).distinct()
+    val box = vbox()
+    val labels = ArrayList<Button>()
+    fun paint() {
+        for ((i, b) in labels.withIndex()) {
+            val n = order.indexOf(shown[i])
+            b.text = (if (n < 0) "" else "${n + 1}.  ") + shown[i].name
+        }
+    }
+    for (f in shown) {
+        val click = {
+            if (!order.remove(f)) order.add(f)
+            paint()
+        }
+        val b = if (asKeys) btn { click() } else button("") { click() }
+        b.setOnLongClickListener(null)
+        b.isLongClickable = false
+        labels.add(b)
+        box.addView(if (asKeys) row(b) else b)
+    }
+    paint()
+    fun save(value: String) {
+        keys().edit().putString(key, value).apply()
+        redraw(window.decorView)
+        done()
+    }
+    val d = AlertDialog.Builder(this)
+        .setTitle("Hold " + key.trimEnd(':') + " to...")
+        .setView(android.widget.ScrollView(this).also { it.addView(box) })
+        .setPositiveButton("Save") { _, _ -> save(order.joinToString(",") { it.id }) }
+        .setNeutralButton("Remove all") { _, _ -> save("") }
+        .setNegativeButton("Cancel", null)
+    d.show()
+}
+
+// Code 2468: every key beside what holding it does.
+internal fun MainActivity.keyTable() {
+    val items = KEYS.map { k ->
+        val set = assigned(k)
+        val left = k.trimEnd(':')
+        val right = if (set.isEmpty()) "\u2014" else set.joinToString(" + ") { it.name }
+        android.text.SpannableString("$left   |   $right").also {
+            it.setSpan(android.text.style.ForegroundColorSpan(Color.rgb(100, 181, 246)), 0, left.length, 0)
+            it.setSpan(android.text.style.ForegroundColorSpan(Color.rgb(255, 82, 82)), it.length - right.length, it.length, 0)
+        }
+    }.toTypedArray<CharSequence>()
+    AlertDialog.Builder(this)
+        .setTitle("Key   |   Press and hold")
+        .setItems(items) { _, i -> pickFns(KEYS[i], FNS, false) { keyTable() } }
+        .setNegativeButton("Close", null)
+        .show()
+}
+
+// Code 0000: hold the key you want to set up.
+internal fun MainActivity.startKeyAssign() {
+    assigningKey = true
+    Toast.makeText(this, "Now hold the key you want to set up", Toast.LENGTH_LONG).show()
+    status.text = "Hold the key you want to set up."
+}

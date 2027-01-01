@@ -407,16 +407,7 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
             c.drawRoundRect(x - w / 2 - 6, y + 25, x + w / 2 + 6, y + 25 + label.textSize + 6, 8f, 8f, labelBg)
             c.drawText(nm, x, y + 25 + label.textSize, label)
         }
-        for ((ch, pt) in extra) {
-            val d = resources.displayMetrics.density
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            paint.color = Color.rgb(123, 31, 162)
-            c.drawCircle(sx(pt[1]), sy(pt[0]), 11 * d, paint)
-            paint.color = Color.WHITE
-            paint.textSize = 13 * d
-            paint.textAlign = Paint.Align.CENTER
-            c.drawText(ch.toString(), sx(pt[1]), sy(pt[0]) + 5 * d, paint)
-        }
+        for ((ch, pt) in extra) marker(c, pt, ch.toString(), letterColor(ch))
         me?.let { drawMe(c, sx(it[1]), sy(it[0])) }
         blocker?.let {
             val bx = sx(it[1])
@@ -434,8 +425,8 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
             c.drawText("!", bx, by + txt.textSize * 0.35f, txt)
             postInvalidateOnAnimation()
         }
-        marker(c, pa, "A", Color.rgb(40, 180, 70))
-        marker(c, pb, "B", Color.rgb(210, 50, 50))
+        marker(c, pa, "A", letterColor('A'))
+        marker(c, pb, "B", letterColor('B'))
         drawNames(c)
         c.restore()
     }
@@ -831,3 +822,9 @@ internal class CompassDial(private val d: Float) : android.graphics.drawable.Dra
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }
+
+// Every letter keeps its own color.
+internal fun letterColor(c: Char) = listOf(
+    Color.rgb(40, 180, 70), Color.rgb(210, 50, 50), Color.rgb(30, 110, 220), Color.rgb(240, 130, 0), Color.rgb(140, 50, 180),
+    Color.rgb(0, 150, 150), Color.rgb(230, 60, 150), Color.rgb(125, 85, 60), Color.rgb(100, 110, 120)
+).getOrElse(c - 'A') { Color.DKGRAY }

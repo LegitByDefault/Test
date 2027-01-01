@@ -17,12 +17,12 @@ private var savedB: DoubleArray? = null
 private var banner: TextView? = null
 
 private fun Context.box() = getSharedPreferences("sandbox", Context.MODE_PRIVATE)
-private val FILES = listOf("planner", "layout", "codeplugs")
+private val FILES = listOf("planner", "layout", "codeplugs", "keys")
 private fun Context.file(name: String) = getSharedPreferences(name, Context.MODE_PRIVATE)
 
 // 1 = radios, 2 = markers, repeaters and route, 3 = everything else you've set up
 private fun group(file: String, k: String) = when {
-    file == "codeplugs" -> 3
+    file == "codeplugs" || file == "keys" -> 3
     file == "layout" -> if (k.startsWith("cov")) 3 else 1
     listOf("mark", "route", "rep").any { k.lowercase().startsWith(it) } -> 2
     k.startsWith("eq") -> 1
@@ -93,6 +93,11 @@ internal fun MainActivity.askDevCode() {
         typed = if (k == "CLEAR") "" else if (k == "\u232b") typed.dropLast(1) else typed + k
         dots.text = (0 until 4).joinToString(" ") { if (it < typed.length) "\u25cf" else "_" }
         if (typed.length < 4) return
+        if (typed == "2468" || typed == "0000") {
+            d?.dismiss()
+            if (typed == "2468") keyTable() else startKeyAssign()
+            return
+        }
         if (typed == "1234") {
             thankYou()
             typed = ""
@@ -205,6 +210,8 @@ internal fun MainActivity.leaveTestLoc() {
     for (f in listOf("planner", "layout")) for (k in changed(f).filter { group(f, it) == 3 && !it.startsWith("map") })
         item(friendly[k] ?: "Setting: $k") { copy(f, listOf(k)) }
     if (changed("codeplugs").isNotEmpty()) item("Code plugs") { copy("codeplugs", changed("codeplugs")) }
+
+    if (changed("keys").isNotEmpty()) item("Secondary keys") { copy("keys", changed("keys")) }
 
     val on = BooleanArray(names.size)
     fun finish() {

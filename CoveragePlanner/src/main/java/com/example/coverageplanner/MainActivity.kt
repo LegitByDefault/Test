@@ -108,7 +108,7 @@ class MainActivity : Activity() {
     internal fun eq(name: String): Equip = equips().firstOrNull { it.name == name } ?: builtin[0]
 
     internal fun btn(onClick: () -> Unit): Button {
-        val b = Button(this)
+        val b = Key(this)
         b.isAllCaps = false
         b.textSize = 12f
         b.minHeight = 0

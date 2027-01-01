@@ -61,6 +61,11 @@ Tap a radio's spot, then Set name (Set my name on your own). The name shows abov
 
 CODES
 Hold SET GPS and enter a code. 1234: a thank-you message.
+2468: a table of keys and their press-and-hold functions. Tap a key to set it.
+0000: then hold any key to set it from a short list.
+
+SECONDARY KEYS
+Tap functions in the order you want them to run, then Save. Blue is what a tap does; red, under it, is what holding does. SET GPS and the radio buttons keep their own hold.
 
 FILES AND BACKUP
 Help, Files & Backup: choose a folder. Settings, markers, code plugs, exports and offline maps are then saved there. After reinstalling, choose the same folder and tap Restore from folder.
