@@ -22,7 +22,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
-      - run: gradle assembleDebug --no-daemon
+      - run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon 2>&1 | tee build.log || { grep "^e: " build.log | head -8 | sed "s/^/::error::/"; exit 1; }
         working-directory: CoveragePlanner
       - uses: softprops/action-gh-release@v2
         with:
