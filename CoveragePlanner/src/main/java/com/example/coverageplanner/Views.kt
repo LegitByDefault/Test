@@ -93,6 +93,10 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
     var types: Map<Int, MType> = emptyMap()
 
     var overlays: List<Ov> = emptyList()
+        set(v) {
+            field = v
+            postInvalidate()
+        }
     var highlight = ""
     var names: Map<Char, String> = emptyMap()
         set(v) {
@@ -112,7 +116,7 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
             val x = sx(at[1])
             val y = sy(at[0])
             c.save()
-            c.rotate(turn, x, y)
+            c.rotate(heading, x, y)
             p.style = Paint.Style.STROKE
             p.strokeWidth = 4 * d
             p.color = Color.BLACK
@@ -123,10 +127,6 @@ class MapView(ctx: Context, private val dem: Dem, private val tiles: Tiles) : Vi
             c.restore()
         }
     }
-        set(v) {
-            field = v
-            postInvalidate()
-        }
     var links: List<LinkLine> = emptyList()
         set(v) {
             field = v
