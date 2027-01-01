@@ -42,7 +42,7 @@ private fun Context.out(name: String): java.io.OutputStream {
 
 private val saver = java.util.concurrent.Executors.newSingleThreadExecutor()
 // Off while the folder holds a backup the user hasn't restored, so an empty new install can't overwrite it.
-private fun Context.autoOn() = folder() != null && folderPrefs().getBoolean("auto", true)
+private fun Context.autoOn() = !testLoc && folder() != null && folderPrefs().getBoolean("auto", true)
 
 internal fun Context.autoSave(maps: Boolean = false) {
     if (!autoOn() || testLoc) return

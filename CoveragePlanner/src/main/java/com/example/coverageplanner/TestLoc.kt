@@ -17,34 +17,62 @@ private var savedB: DoubleArray? = null
 private var banner: TextView? = null
 
 private fun Context.box() = getSharedPreferences("sandbox", Context.MODE_PRIVATE)
-private fun mapKey(file: String, k: String) = file == "layout" || listOf("mark", "route", "rep", "eq").any { k.lowercase().startsWith(it) }
+private val FILES = listOf("planner", "layout", "codeplugs")
+private fun Context.file(name: String) = getSharedPreferences(name, Context.MODE_PRIVATE)
 
-private fun Context.snapshot() {
-    val e = box().edit().clear()
-    for (file in listOf("planner", "layout")) {
-        val o = JSONObject()
-        for ((k, v) in getSharedPreferences(file, Context.MODE_PRIVATE).all) {
-            if (!mapKey(file, k)) continue
-            when (v) { is String -> o.put(k, "s" + v); is Boolean -> o.put(k, "b" + v); is Int -> o.put(k, "i" + v) }
-        }
-        e.putString(file, o.toString())
+// 1 = radios, 2 = markers, repeaters and route, 3 = everything else you've set up
+private fun group(file: String, k: String) = when {
+    file == "codeplugs" -> 3
+    file == "layout" -> if (k.startsWith("cov")) 3 else 1
+    listOf("mark", "route", "rep").any { k.lowercase().startsWith(it) } -> 2
+    k.startsWith("eq") -> 1
+    else -> 3
+}
+
+private fun Context.put(file: String, values: Map<String, Any?>, keys: Set<String>) {
+    val e = file(file).edit()
+    for (k in keys) when (val v = values[k]) {
+        null -> e.remove(k)
+        is String -> e.putString(k, v)
+        is Boolean -> e.putBoolean(k, v)
+        is Int -> e.putInt(k, v)
+        is Long -> e.putLong(k, v)
+        is Float -> e.putFloat(k, v)
+        is Set<*> -> e.putStringSet(k, v.map { it.toString() }.toSet())
     }
     e.commit()
 }
 
-// Also runs at startup, so closing the app mid-test can't leave test data behind.
-internal fun Context.restoreSandbox() {
-    for (file in listOf("planner", "layout")) {
-        val text = box().getString(file, null) ?: continue
-        val o = JSONObject(text)
-        val p = getSharedPreferences(file, Context.MODE_PRIVATE)
-        val e = p.edit()
-        for (k in p.all.keys) if (mapKey(file, k) && !o.has(k)) e.remove(k)
-        for (k in o.keys()) {
-            val v = o.getString(k)
-            when (v[0]) { 's' -> e.putString(k, v.drop(1)); 'b' -> e.putBoolean(k, v.drop(1).toBoolean()); 'i' -> e.putInt(k, v.drop(1).toInt()) }
+private fun Context.snapshot() {
+    val e = box().edit().clear()
+    for (f in FILES) {
+        val o = JSONObject()
+        for ((k, v) in file(f).all) {
+            val type = when (v) { is Boolean -> "b"; is Int -> "i"; is Long -> "l"; is Float -> "f"; is String -> "s"; else -> "t" }
+            o.put(k, org.json.JSONArray().put(type).put(if (v is Set<*>) org.json.JSONArray(v.toList()) else v))
         }
-        e.commit()
+        e.putString(f, o.toString())
+    }
+    e.commit()
+}
+
+// Also runs at startup, so closing the app mid-test can't leave test changes behind.
+internal fun Context.restoreSandbox() {
+    for (f in FILES) {
+        val o = JSONObject(box().getString(f, null) ?: continue)
+        val old = HashMap<String, Any?>()
+        for (k in o.keys()) {
+            val a = o.getJSONArray(k)
+            old[k] = when (a.getString(0)) {
+                "b" -> a.getBoolean(1)
+                "i" -> a.getInt(1)
+                "l" -> a.getLong(1)
+                "f" -> a.getDouble(1).toFloat()
+                "s" -> a.getString(1)
+                else -> a.getJSONArray(1).let { l -> (0 until l.length()).map { l.getString(it) }.toSet() }
+            }
+        }
+        put(f, old, old.keys + file(f).all.keys)
     }
     box().edit().clear().commit()
 }
@@ -93,36 +121,23 @@ private fun MainActivity.enterTestLoc() {
 }
 
 internal fun MainActivity.leaveTestLoc() {
-    val names = arrayOf("My position", "Other radios", "Markers and route")
-    val on = BooleanArray(3)
-    fun finish(apply: Boolean) {
+    val names = arrayOf("My position", "Other radios", "Markers, repeaters and route", "Settings, channel and code plugs")
+    val on = BooleanArray(4)
+    fun finish() {
         val a = map.a
         val b = map.b
-        val extras = HashMap(map.extra)
-        val planner = getSharedPreferences("planner", Context.MODE_PRIVATE)
-        val marksNow = planner.all.filter { (k, v) -> v is String && (k.startsWith("mark") || k.startsWith("route") || k.startsWith("rep")) }
-        val layoutNow = getSharedPreferences("layout", Context.MODE_PRIVATE).all.toMap()
-        val eqA = store.eqA
-        val eqB = store.eqB
+        val tested = FILES.associateWith { HashMap<String, Any?>(file(it).all) }
         restoreSandbox()
         testLoc = false
-        map.a = if (apply && on[0]) a else savedA
-        map.b = if (apply && on[1]) b else savedB
-        if (apply && on[1]) {
-            val e = getSharedPreferences("layout", Context.MODE_PRIVATE).edit().clear()
-            for ((k, v) in layoutNow) when (v) { is String -> e.putString(k, v); is Boolean -> e.putBoolean(k, v); is Int -> e.putInt(k, v) }
-            e.apply()
-            store.eqA = eqA
-            store.eqB = eqB
+        // copy back only what was ticked
+        for (f in FILES) {
+            val keys = (tested.getValue(f).keys + file(f).all.keys).filter { on[group(f, it)] }.toSet()
+            put(f, tested.getValue(f), keys)
         }
-        if (apply && on[2]) {
-            val e = planner.edit()
-            for ((k, v) in marksNow) e.putString(k, v as String)
-            e.apply()
-        }
+        map.a = if (on[0]) a else savedA
+        map.b = if (on[1]) b else savedB
         map.extra.clear()
-        if (apply && on[1]) map.extra.putAll(extras) else loadExtras()
-        if (apply && on[1]) for ((ch, p) in extras) setExtra(ch, p[0], p[1])
+        loadExtras()
         marks = store.marks()
         map.marks = marks
         route = store.route()
@@ -131,14 +146,16 @@ internal fun MainActivity.leaveTestLoc() {
         target = ' '
         pathSpots = emptyList()
         clearCoverage()
+        loadChannels()
         pointsChanged()
         refresh()
+        autoSave()
     }
     AlertDialog.Builder(this)
         .setTitle("Leave TEST LOC. Keep what?")
         .setMultiChoiceItems(names, on) { _, i, v -> on[i] = v }
-        .setPositiveButton("Keep ticked") { _, _ -> finish(true) }
-        .setNeutralButton("Discard all") { _, _ -> finish(false) }
+        .setPositiveButton("Keep ticked") { _, _ -> finish() }
+        .setNeutralButton("Discard all") { _, _ -> on.fill(false); finish() }
         .setNegativeButton("Stay", null)
         .show()
 }

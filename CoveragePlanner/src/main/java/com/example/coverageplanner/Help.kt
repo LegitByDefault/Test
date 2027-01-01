@@ -20,7 +20,7 @@ private const val QUICK = """QUICK START
 4. Tap an empty radio button to choose its radio. It then locks. CHANNEL is under MORE.
 PATH ANALYSIS draws lines only between the radios you tick (or ALL RADIOS): green solid, yellow marginal, red no path, blue they can talk but not both are in your range.
 To remove a radio: tap its spot on the map, or MORE, RESET / CLEAR, Clear a radio. Turning a radio button off also removes its spot.
-PATH ANALYSIS with three or more radios lists each pair as good, marginal or no; tap one for its graph.\nThe N button unlocks the map so it turns with you, and locks it north up again.
+PATH ANALYSIS with three or more radios lists each pair as good, marginal or no; tap one for its graph.\nTEST LOC (developer code) is a copy of the app to plan in. Nothing changes the real setup unless you tick it on the way out.\nThe N button unlocks the map so it turns with you, and locks it north up again.
 5. PATH ANALYSIS shows the ground between two points and a verdict.
 6. RUN COVERAGE MAP paints where a radio can be heard. Dark purple is reliable, light purple is usable, for every radio. Tap a radio's spot to see its coverage in pink for 10 seconds."""
 

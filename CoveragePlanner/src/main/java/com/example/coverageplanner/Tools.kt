@@ -70,6 +70,10 @@ internal fun MainActivity.showTools() {
     val c = vbox()
     var menu: AlertDialog? = null
     fun run(i: Int) {
+        if (testLoc && i >= 10 && i <= 11) {
+            android.widget.Toast.makeText(this, "Sharing is off in TEST LOC", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         when (i) {
             0 -> routeCheck()
             1 -> {
