@@ -25,7 +25,8 @@ internal object Chat {
         c.getSharedPreferences("chat", Context.MODE_PRIVATE).edit().putStringSet("blocked", next).apply()
         near.remove(id.removePrefix("near:"))
     }
-    fun unblockAll(c: Context) = c.getSharedPreferences("chat", Context.MODE_PRIVATE).edit().clear().apply()
+    fun unblockAll(c: Context) = c.getSharedPreferences("chat", Context.MODE_PRIVATE).edit().remove("blocked").apply()
+    private var loaded = false
 
     fun others(): List<Member> = near.values.filter { !TeamNet.members.containsKey(it.id.removePrefix("near:")) }
 
@@ -34,6 +35,11 @@ internal object Chat {
     // Runs while there's a team connection or Nearby is on.
     fun sync(a: MainActivity) {
         app = a
+        if (!loaded) {
+            loaded = true
+            val p = a.getSharedPreferences("chat", Context.MODE_PRIVATE)
+            if (p.getBoolean("keep", false) && p.getBoolean("on", false)) nearby = true
+        }
         if (!wanted() || thread?.isAlive == true) return
         val st = Store(a)
         val me = st.deviceId
@@ -176,9 +182,10 @@ internal fun MainActivity.showNearby() {
     val c = vbox()
     lateinit var d: AlertDialog
     c.addView(label(if (Chat.nearby) "Nearby is ON. Anyone using this app can see exactly where you are."
-        else "Turning Nearby on lets strangers who use this app see exactly where you are and message you. It is off again next time you open the app."))
+        else "Turning Nearby on lets strangers who use this app see exactly where you are and message you. It starts off each time unless you tick Remember."))
     c.addView(button(if (Chat.nearby) "Turn Nearby OFF" else "Turn Nearby ON") {
         d.dismiss()
+        getSharedPreferences("chat", Context.MODE_PRIVATE).edit().putBoolean("on", !Chat.nearby).apply()
         if (Chat.nearby) Chat.stopNearby() else {
             Chat.nearby = true
             Chat.sync(this)
@@ -186,6 +193,12 @@ internal fun MainActivity.showNearby() {
         }
         showNearby()
     })
+    val prefs = getSharedPreferences("chat", Context.MODE_PRIVATE)
+    val keep = android.widget.CheckBox(this)
+    keep.text = "Remember my choice next time"
+    keep.isChecked = prefs.getBoolean("keep", false)
+    keep.setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean("keep", v).putBoolean("on", Chat.nearby).apply() }
+    c.addView(keep)
     val people = TeamNet.members.values.toList() + Chat.others()
     for (m in people.sortedBy { it.name.lowercase() }) c.addView(button("Message " + m.name + if (m.id.startsWith("near:")) " (nearby)" else "") { d.dismiss(); writeMessage(m.id, m.name) })
     c.addView(button("Unblock everyone") { Chat.unblockAll(this) })

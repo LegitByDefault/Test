@@ -13,7 +13,20 @@ import android.widget.Toast
 // Press-and-hold secondary functions, like the second legend on a radio key.
 private class Fn(val id: String, val name: String, val run: MainActivity.() -> Unit)
 
+internal var heldLetter = 'A'
+
 private val FNS = listOf(
+    Fn("thispath", "Path to this radio") {
+        if (heldLetter == 'A') choosePath() else {
+            pathSpots = emptyList()
+            analyze('A', heldLetter)
+        }
+    },
+    Fn("thiscov", "Coverage from this radio") {
+        getSharedPreferences("layout", Context.MODE_PRIVATE).edit().putString("covFrom", if (heldLetter == 'A') "ME" else heldLetter.toString()).apply()
+        refresh()
+        coverage()
+    },
     Fn("addrep", "Add repeater by hand") { showAddRepeater() },
     Fn("reps", "Repeaters") { showRepeaters() },
     Fn("marks", "Marker list") { showMarkerList() },
@@ -21,7 +34,7 @@ private val FNS = listOf(
     Fn("path", "Path analysis") { choosePath() },
     Fn("channel", "Channel") { pickChannel() },
     Fn("radius", "Radius") { showRadius() },
-    Fn("covfrom", "Coverage from") { showCoverageMode() },
+    Fn("covfrom", "Coverage") { showCoverageMode() },
     Fn("copy", "Copy location") { copyPoint(picked) },
     Fn("clearcov", "Clear coverage") { clearCoverage(); map.invalidate() },
     Fn("clearradio", "Clear a radio") { chooseClear() },
@@ -42,7 +55,7 @@ private val FNS = listOf(
 )
 
 private val KEYS = listOf(
-    "SET MK", "SET RTE", "SET RADIO", "ENTER GPS", "A:", "Radio +", "PATH ANALYSIS", "COVERAGE:", "RADIUS:", "RUN COVERAGE",
+    "SET MK", "SET RTE", "SET RADIO", "ENTER GPS", "A:", "B:", "C:", "D:", "E:", "F:", "G:", "H:", "I:", "Radio +", "PATH ANALYSIS", "COVERAGE:", "RADIUS:", "RUN COVERAGE",
     "MORE", "CHANNEL:", "COPY", "TOOLS", "MARKERS", "REPEATERS", "OFFLINE MAPS", "SETTINGS", "HELP", "RESET"
 )
 
@@ -86,16 +99,22 @@ internal class Key(context: Context) : Button(context) {
     }
 }
 
-private fun MainActivity.keyHeld(k: Key): Boolean {
+private fun isRadio(key: String) = key.length == 2 && key[1] == ':'
+private fun fits(f: Fn, key: String) = isRadio(key) || !f.id.startsWith("this")
+internal fun MainActivity.hasSecondary(c: Char) = assigned("$c:").isNotEmpty()
+
+internal fun MainActivity.keyHeld(k: Key): Boolean {
     val id = idOf(k.text) ?: return false
+    if (isRadio(id)) heldLetter = id[0]
     if (assigningKey) {
         assigningKey = false
         // the short list: a few everyday functions, then the ones you use most
         val used = uses().all.entries.sortedByDescending { it.value as Int }.mapNotNull { e ->
             FNS.firstOrNull { it.name.equals(e.key.trimEnd(':'), true) }
         }
-        val common = listOf("run", "path", "addrep", "channel", "settings").mapNotNull { i -> FNS.firstOrNull { it.id == i } }
-        pickFns(id, (used.take(4) + common).distinct(), true)
+        val common = listOf("run", "path", "covfrom", "radius", "addrep", "channel", "settings").mapNotNull { i -> FNS.firstOrNull { it.id == i } }
+        val radio = if (isRadio(id)) FNS.filter { it.id.startsWith("this") } else emptyList()
+        pickFns(id, (radio + used.take(4) + common).filter { fits(it, id) }.distinct(), true)
         return true
     }
     val list = assigned(id)
@@ -130,7 +149,7 @@ private fun MainActivity.pickFns(key: String, options: List<Fn>, asKeys: Boolean
     fun paint() {
         for ((i, b) in labels.withIndex()) {
             val n = order.indexOf(shown[i])
-            b.text = (if (n < 0) "" else "${n + 1}.  ") + shown[i].name
+            b.text = (if (n < 0) "" else if (order.size == 1) "\u2713  " else "\u2713 ${n + 1}.  ") + shown[i].name
         }
     }
     for (f in shown) {
@@ -147,6 +166,7 @@ private fun MainActivity.pickFns(key: String, options: List<Fn>, asKeys: Boolean
     paint()
     fun save(value: String) {
         keys().edit().putString(key, value).apply()
+        renderPath()
         redraw(window.decorView)
         done()
     }
@@ -172,7 +192,7 @@ internal fun MainActivity.keyTable() {
     }.toTypedArray<CharSequence>()
     AlertDialog.Builder(this)
         .setTitle("Key   |   Press and hold")
-        .setItems(items) { _, i -> pickFns(KEYS[i], FNS, false) { keyTable() } }
+        .setItems(items) { _, i -> pickFns(KEYS[i], FNS.filter { fits(it, KEYS[i]) }, false) { keyTable() } }
         .setNegativeButton("Close", null)
         .show()
 }
@@ -182,4 +202,11 @@ internal fun MainActivity.startKeyAssign() {
     assigningKey = true
     Toast.makeText(this, "Now hold the key you want to set up", Toast.LENGTH_LONG).show()
     status.text = "Hold the key you want to set up."
+}
+
+// True when all four COVERAGE jobs are on hold keys in LOCATIONS & USERS.
+internal fun MainActivity.coverageMovedUp(): Boolean {
+    val up = KEYS.filter { isRadio(it) || it in listOf("SET MK", "SET RTE", "SET RADIO", "ENTER GPS", "Radio +") }
+    val have = up.flatMap { assigned(it) }.map { it.id }.toSet()
+    return have.containsAll(listOf("path", "covfrom", "radius", "run"))
 }

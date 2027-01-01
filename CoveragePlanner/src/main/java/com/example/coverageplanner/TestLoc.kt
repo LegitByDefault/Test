@@ -93,9 +93,9 @@ internal fun MainActivity.askDevCode() {
         typed = if (k == "CLEAR") "" else if (k == "\u232b") typed.dropLast(1) else typed + k
         dots.text = (0 until 4).joinToString(" ") { if (it < typed.length) "\u25cf" else "_" }
         if (typed.length < 4) return
-        if (typed == "2468" || typed == "0000") {
+        if (typed == "2468" || typed == "2684" || typed == "0000") {
             d?.dismiss()
-            if (typed == "2468") keyTable() else startKeyAssign()
+            if (typed != "0000") keyTable() else startKeyAssign()
             return
         }
         if (typed == "1234") {

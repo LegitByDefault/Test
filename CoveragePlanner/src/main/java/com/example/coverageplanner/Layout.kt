@@ -71,17 +71,24 @@ private fun MainActivity.radioButton(c: Char): android.widget.Button {
         } else if (name == null) chooseRadio(c)
         else AlertDialog.Builder(this)
             .setTitle("$c: $name")
-            .setItems(arrayOf("Check path from me to $c", "Change radio")) { _, i -> if (i == 0) { pathSpots = emptyList(); analyze('A', c) } else chooseRadio(c) }
+            .setItems(arrayOf("Check path from me to $c", "Change radio", "Remove from keypad")) { _, i ->
+                when (i) {
+                    0 -> { pathSpots = emptyList(); analyze('A', c) }
+                    1 -> chooseRadio(c)
+                    else -> removeRadio(c)
+                }
+            }
             .setNegativeButton("Cancel", null)
             .show()
     }
     b.text = "$c: " + if (off(c)) "off" else name ?: "Radio"
     b.alpha = if (off(c)) 0.4f else 1f
+    // holding removes the radio, unless you've given this key a hold job
     b.setOnLongClickListener {
-        lp().edit().putBoolean("off$c", true).apply()
-        clearRadio(c)
-        renderPath()
-        true
+        if (assigningKey || hasSecondary(c)) keyHeld(b as Key) else {
+            removeRadio(c)
+            true
+        }
     }
     return b
 }
@@ -91,11 +98,19 @@ private fun MainActivity.unplaced() = (listOf('B') + shown().flatMap { letters(i
 
 internal fun MainActivity.nextUnplaced(after: Char): Char = unplaced().let { u -> u.firstOrNull { it > after } ?: u.firstOrNull() ?: ' ' }
 
+private fun MainActivity.removeRadio(c: Char) {
+    lp().edit().putBoolean("off$c", true).apply()
+    clearRadio(c)
+}
+
+// Every radio key there could be right now, including removed ones.
+private fun MainActivity.slots() = listOf('B') + (0 until lp().getInt("rows", 0)).flatMap { letters(it) }.filter { it > 'B' }
+
 private fun MainActivity.addRadioRow() {
     val rows = lp().getInt("rows", 0)
-    val hidden = (0 until rows).firstOrNull { it !in shown() }
+    val removed = slots().firstOrNull { off(it) }
     val e = lp().edit()
-    if (hidden != null) for (c in letters(hidden)) e.putBoolean("off$c", false)
+    if (removed != null) e.putBoolean("off$removed", false)
     else if (rows < MAX_ROWS) e.putInt("rows", rows + 1)
     else Toast.makeText(this, "Four radio rows is the limit", Toast.LENGTH_SHORT).show()
     e.apply()
@@ -170,9 +185,9 @@ internal fun MainActivity.renderPath() {
     val more = btn { addRadioRow() }
     more.text = "Radio +"
     pathBox.addView(row(mine, more))
-    // B always has a button, then any added pairs
-    if (shown().isEmpty()) pathBox.addView(row(radioButton('B')))
-    for (r in shown()) pathBox.addView(row(radioButton(letters(r)[0]), radioButton(letters(r)[1])))
+    // removed radios leave no gap: the rest close up in pairs
+    for (pair in slots().filter { !off(it) }.chunked(2)) pathBox.addView(row(*pair.map { radioButton(it) }.toTypedArray()))
+    covBox.visibility = if (coverageMovedUp()) android.view.View.GONE else android.view.View.VISIBLE
 }
 
 

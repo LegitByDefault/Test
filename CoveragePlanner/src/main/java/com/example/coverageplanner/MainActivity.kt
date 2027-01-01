@@ -72,6 +72,7 @@ class MainActivity : Activity() {
     private var waitText: TextView? = null
     internal var picked = 'A'
     internal lateinit var pathBox: LinearLayout
+    internal lateinit var covBox: LinearLayout
     private lateinit var btnChannel: Button
     private var mapRotate = false
     internal var pathSpots: List<Spot> = emptyList()
@@ -305,12 +306,17 @@ class MainActivity : Activity() {
         pathBox = LinearLayout(this)
         pathBox.orientation = LinearLayout.VERTICAL
         controls.addView(pathBox)
+        covBox = LinearLayout(this)
+        covBox.orientation = LinearLayout.VERTICAL
+        val at = controls.childCount
         heading("COVERAGE")
+        controls.getChildAt(at).let { controls.removeView(it); covBox.addView(it) }
+        controls.addView(covBox)
         val path = btn { choosePath() }
         path.text = "PATH ANALYSIS"
-        controls.addView(row(path))
-        controls.addView(row(btnCovMode, btnRadius))
-        controls.addView(row(btnCov))
+        covBox.addView(row(path))
+        covBox.addView(row(btnCovMode, btnRadius))
+        covBox.addView(row(btnCov))
         // the other keys live in a drop-down
         val more = LinearLayout(this)
         more.orientation = LinearLayout.VERTICAL
