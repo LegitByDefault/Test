@@ -11,7 +11,7 @@ android {
         applicationId = "com.example.coverageplanner"
         minSdk = 34
         targetSdk = 34
-        versionCode = 43
+        versionCode = 46
         versionName = "7.2"
     }
 
