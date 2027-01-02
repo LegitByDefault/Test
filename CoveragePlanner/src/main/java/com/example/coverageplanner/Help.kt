@@ -72,6 +72,9 @@ TOOLS, Nearby and messages. Nearby shows your exact position to strangers using 
 SECONDARY KEYS
 Tap functions in the order you want, then Save. The function shows in red on the key. A key whose job is on another key's hold leaves the screen until you unassign it.
 
+MULTI-HOP RELAY
+Run PATH ANALYSIS with ALL RADIOS. For anyone you can't reach directly, the Paths list shows a chain such as you, Dave, Gary, Joe, and its weakest link. Tap it to show that chain on the map. People pass the message on by voice; the radios don't forward it.
+
 UNDO AND REDO
 Each shows the next three steps; tap one to go that far. It remembers 30 steps until the app closes.
 

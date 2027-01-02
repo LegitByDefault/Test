@@ -96,10 +96,20 @@ private fun MainActivity.showResults(found: List<Triple<Spot, Spot, Double>>) {
     val items = found.map { (p, q, m) ->
         val word = if (m < 0) "no" else if (m < store.fade) "marginal" else "good"
         "${p.key.removePrefix("team:")} \u2013 ${q.key.removePrefix("team:")}:  $word  (%+.0f dB)".format(m)
-    }.toTypedArray()
+    }
+    val chains = relayChains(found, store.fade)
+    val rows = (chains.map { it.first } + items).toTypedArray()
     android.app.AlertDialog.Builder(this)
         .setTitle("Paths")
-        .setItems(items) { _, i ->
+        .setItems(rows) { _, row ->
+            if (row < chains.size) {
+                // show just the chain on the map
+                map.links = chains[row].second
+                map.invalidate()
+                status.text = chains[row].first
+                return@setItems
+            }
+            val i = row - chains.size
             val (p, q, _) = found[i]
             if (!p.key.startsWith("team:") && !q.key.startsWith("team:")) {
                 pathSpots = listOf(p, q)
@@ -108,4 +118,42 @@ private fun MainActivity.showResults(found: List<Triple<Spot, Spot, Double>>) {
         }
         .setNegativeButton("Close", null)
         .show()
+}
+
+// For each radio you can't reach directly: who could pass a message along, by voice.
+// Fewest hops wins, then the strongest weakest link. Solid links are tried before marginal ones.
+private fun relayChains(found: List<Triple<Spot, Spot, Double>>, fade: Double): List<Pair<String, List<LinkLine>>> {
+    val spots = found.flatMap { listOf(it.first, it.second) }.distinctBy { it.key }
+    if (spots.none { it.key == "A" }) return emptyList()
+    fun name(k: String) = if (k == "A") "you" else k.removePrefix("team:")
+    fun link(x: String, y: String) = found.first { (it.first.key == x && it.second.key == y) || (it.first.key == y && it.second.key == x) }
+    fun search(floor: Double, goal: String): List<String>? {
+        var front = mapOf("A" to (listOf("A") to Double.MAX_VALUE))
+        val seen = hashSetOf("A")
+        while (front.isNotEmpty()) {
+            val next = HashMap<String, Pair<List<String>, Double>>()
+            for ((from, path) in front) for (to in spots.map { it.key }) {
+                if (to in seen) continue
+                val m = link(from, to).third
+                if (m < floor) continue
+                val weakest = minOf(path.second, m)
+                if (weakest > (next[to]?.second ?: -1e9)) next[to] = (path.first + to) to weakest
+            }
+            next[goal]?.let { return it.first }
+            seen.addAll(next.keys)
+            front = next
+        }
+        return null
+    }
+    return spots.map { it.key }.filter { it != "A" && link("A", it).third < 0 }.map { goal ->
+        val path = search(fade, goal) ?: search(0.0, goal)
+        if (path == null) "No relay to ${name(goal)}" to emptyList<LinkLine>()
+        else {
+            val hops = path.zipWithNext().map { (x, y) -> link(x, y) }
+            val weak = hops.minByOrNull { it.third }!!
+            val text = "Relay: " + path.joinToString(" \u2192 ") { name(it) } +
+                "\nweakest ${name(weak.first.key)} \u2013 ${name(weak.second.key)} (%+.0f dB)".format(weak.third)
+            text to hops.map { (a, b, m) -> LinkLine(a.lat, a.lon, b.lat, b.lon, m) }
+        }
+    }
 }
