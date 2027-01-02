@@ -35,7 +35,6 @@ private val FNS = listOf(
     Fn("channel", "Channel") { pickChannel() },
     Fn("radius", "Radius") { showRadius() },
     Fn("covfrom", "Coverage") { showCoverageMode() },
-    Fn("copy", "Copy location") { copyPoint(picked) },
     Fn("clearcov", "Clear coverage") { clearCoverage(); map.invalidate() },
     Fn("clearradio", "Clear a radio") { chooseClear() },
     Fn("reset", "Reset menu") { showReset() },
@@ -56,7 +55,7 @@ private val FNS = listOf(
 
 private val KEYS = listOf(
     "SET MK", "SET RTE", "SET RADIO", "ENTER GPS", "A:", "B:", "C:", "D:", "E:", "F:", "G:", "H:", "I:", "Radio +", "PATH ANALYSIS", "COVERAGE:", "RADIUS:", "RUN COVERAGE",
-    "MORE", "CHANNEL:", "COPY", "TOOLS", "MARKERS", "REPEATERS", "OFFLINE MAPS", "SETTINGS", "HELP", "RESET"
+    "MORE", "CHANNEL:", "TOOLS", "MARKERS", "REPEATERS", "OFFLINE MAPS", "SETTINGS", "HELP", "RESET"
 )
 
 private fun idOf(text: CharSequence): String? {
@@ -69,6 +68,7 @@ private fun Context.uses() = getSharedPreferences("keyuse", Context.MODE_PRIVATE
 private fun Context.assigned(key: String) = (keys().getString(key, "") ?: "").split(",").mapNotNull { id -> FNS.firstOrNull { it.id == id } }
 
 internal var assigningKey = false
+private var assignAll = false
 
 internal class Key(context: Context) : Button(context) {
     init {
@@ -105,6 +105,7 @@ internal fun MainActivity.hasSecondary(c: Char) = assigned("$c:").isNotEmpty()
 
 internal fun MainActivity.keyHeld(k: Key): Boolean {
     val id = idOf(k.text) ?: return false
+    if (isRadio(id) && !unlocked()) return false
     if (isRadio(id)) heldLetter = id[0]
     if (assigningKey) {
         assigningKey = false
@@ -173,29 +174,33 @@ private fun MainActivity.pickFns(key: String, options: List<Fn>, asKeys: Boolean
     d.show()
 }
 
-// Code 2468: every key beside what holding it does.
-internal fun MainActivity.keyTable() {
-    val items = KEYS.map { k ->
-        val set = assigned(k)
-        val left = k.trimEnd(':')
-        val right = if (set.isEmpty()) "\u2014" else set.joinToString(" + ") { it.name }
-        android.text.SpannableString("$left   |   $right").also {
-            it.setSpan(android.text.style.ForegroundColorSpan(Color.rgb(100, 181, 246)), 0, left.length, 0)
-            it.setSpan(android.text.style.ForegroundColorSpan(Color.rgb(255, 82, 82)), it.length - right.length, it.length, 0)
-        }
-    }.toTypedArray<CharSequence>()
-    AlertDialog.Builder(this)
-        .setTitle("Key   |   Press and hold")
-        .setItems(items) { _, i -> pickFns(KEYS[i], FNS.filter { fits(it, KEYS[i]) }, false) { keyTable() } }
-        .setNegativeButton("Close", null)
-        .show()
-}
-
-// Code 0000: hold the key you want to set up.
-internal fun MainActivity.startKeyAssign() {
+// Codes 0000 (everyday list) and 9999 (everything): then hold the key to set up.
+internal fun MainActivity.startKeyAssign(full: Boolean) {
     assigningKey = true
+    assignAll = full
     Toast.makeText(this, "Now hold the key you want to set up", Toast.LENGTH_LONG).show()
     status.text = "Hold the key you want to set up."
+}
+
+// Hold and slide on radio keys work only after a code has been entered.
+internal fun Context.unlocked() = getSharedPreferences("unlock", Context.MODE_PRIVATE).getBoolean("on", false)
+internal fun Context.unlock() = getSharedPreferences("unlock", Context.MODE_PRIVATE).edit().putBoolean("on", true).apply()
+
+// A key leaves the screen once its job is on another key's hold, unless it holds a job itself.
+private val MOVABLE = mapOf("HELP" to "help", "RESET" to "reset", "OFFLINE MAPS" to "offline", "SETTINGS" to "settings",
+    "REPEATERS" to "reps", "MARKERS" to "marks", "TOOLS" to "tools", "CHANNEL:" to "channel")
+
+internal fun MainActivity.hideMovedKeys() {
+    val moved = KEYS.flatMap { assigned(it) }.map { it.id }.toSet()
+    fun gone(id: String) = MOVABLE[id] in moved && assigned(id).isEmpty()
+    fun walk(v: View) {
+        if (v is Key) idOf(v.text)?.let { id ->
+            if (id in MOVABLE) v.visibility = if (gone(id)) View.GONE else View.VISIBLE
+            if (id == "MORE") v.visibility = if (assigned(id).isEmpty() && MOVABLE.keys.all { gone(it) }) View.GONE else View.VISIBLE
+        }
+        if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+    }
+    walk(window.decorView)
 }
 
 // True when all four COVERAGE jobs are on hold keys in LOCATIONS & USERS.
@@ -214,6 +219,6 @@ internal fun MainActivity.pickShort(id: String) {
     }
     fun byId(vararg ids: String) = ids.mapNotNull { i -> FNS.firstOrNull { it.id == i } }
     val radio = if (isRadio(id)) byId("thispath", "thiscov") else emptyList()
-    val list = radio + byId("covfrom", "radius", "run", "path", "addrep", "channel", "settings") + used.take(4)
+    val list = if (assignAll) FNS else radio + byId("covfrom", "radius", "run", "path", "addrep", "channel", "settings") + used.take(4)
     pickFns(id, list.filter { fits(it, id) }.distinct(), true)
 }

@@ -331,9 +331,7 @@ class MainActivity : Activity() {
         controls.addView(row(toggle))
         val channel = btn { pickChannel() }
         btnChannel = channel
-        val copy = btn { copyPoint(picked) }
-        copy.text = "COPY"
-        more.addView(row(channel, copy))
+        more.addView(row(channel))
         more.addView(row(btnTools, btnMarks, btnReps))
         more.addView(row(btnOffline, btnSettings))
         more.addView(row(btnHelp, btnReset))
@@ -780,7 +778,7 @@ class MainActivity : Activity() {
                 }
                 val res = Prop.analyze(link, a[0], a[1], b[0], b[1], elev)
                 val named = summary(res, link).replace("A\u2192B", "$c1\u2192$c2").replace("B\u2192A", "$c2\u2192$c1")
-                val txt = named + if (failed > 0) "\nWarning: $failed terrain tiles are missing (counted as sea level). Connect once, or download this area in Offline maps." else ""
+                val txt = "Radios: " + (if (pathSpots.size >= 2) pathSpots.joinToString(", ") { it.label } else "$c1, $c2") + "\n" + named + if (failed > 0) "\nWarning: $failed terrain tiles are missing (counted as sea level). Connect once, or download this area in Offline maps." else ""
                 val pairLinks = pairLines(if (pathSpots.size >= 2) pathSpots else spots().filter { it.key == c1.toString() || it.key == c2.toString() })
                 runOnUiThread {
                     profile.res = res

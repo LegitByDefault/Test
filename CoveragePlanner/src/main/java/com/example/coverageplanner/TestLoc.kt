@@ -93,9 +93,10 @@ internal fun MainActivity.askDevCode() {
         typed = if (k == "CLEAR") "" else if (k == "\u232b") typed.dropLast(1) else typed + k
         dots.text = (0 until 4).joinToString(" ") { if (it < typed.length) "\u25cf" else "_" }
         if (typed.length < 4) return
-        if (typed == "2468" || typed == "2684" || typed == "0000") {
+        if (typed == "0000" || typed == "9999") {
+            unlock()
             d?.dismiss()
-            if (typed != "0000") keyTable() else startKeyAssign()
+            startKeyAssign(typed == "9999")
             return
         }
         if (typed == "1234") {
@@ -106,6 +107,7 @@ internal fun MainActivity.askDevCode() {
         }
         val hash = java.security.MessageDigest.getInstance("SHA-256").digest(typed.toByteArray()).joinToString("") { "%02x".format(it) }
         if (hash == GATE) {
+            unlock()
             d?.dismiss()
             enterTestLoc()
         } else {
@@ -243,4 +245,52 @@ internal fun MainActivity.leaveTestLoc() {
         .setNeutralButton(if (names.isEmpty()) null else "Discard all") { _, _ -> on.fill(false); finish() }
         .setNegativeButton("Stay", null)
         .show()
+}
+
+// Named setups the user can go back to.
+internal fun MainActivity.savePreset() {
+    if (testLoc) return
+    val e = android.widget.EditText(this)
+    e.hint = "Name for this setup"
+    e.isSingleLine = true
+    dialog("Save current setup", e, "Save", {
+        val name = e.text.toString().trim().take(30)
+        if (name.isNotEmpty()) {
+            snapshot()
+            val o = JSONObject()
+            for (f in FILES) o.put(f, box().getString(f, "{}"))
+            file("presets").edit().putString(name, o.toString()).apply()
+            box().edit().clear().commit()
+            status.text = "Saved setup: $name"
+        }
+    }, "Cancel")
+}
+
+internal fun MainActivity.loadPreset() {
+    val names = file("presets").all.keys.sorted()
+    if (testLoc || names.isEmpty()) {
+        status.text = "No saved setups. Use Save current setup first."
+        return
+    }
+    AlertDialog.Builder(this).setTitle("Reset to").setItems(names.toTypedArray()) { _, i ->
+        val o = JSONObject(file("presets").getString(names[i], "{}")!!)
+        val e = box().edit()
+        for (f in FILES) e.putString(f, o.getString(f))
+        e.commit()
+        restoreSandbox()
+        clearCoverage()
+        map.a = null
+        map.b = null
+        map.extra.clear()
+        loadExtras()
+        marks = store.marks()
+        map.marks = marks
+        route = store.route()
+        map.route = route
+        target = ' '
+        loadChannels()
+        pointsChanged()
+        refresh()
+        status.text = "Reset to ${names[i]}."
+    }.setNegativeButton("Cancel", null).show()
 }

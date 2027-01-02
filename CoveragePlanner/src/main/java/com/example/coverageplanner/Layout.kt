@@ -58,7 +58,6 @@ private fun MainActivity.chooseRadio(c: Char) {
             if (c == 'B') store.eqB = names[i]
             renderPath()
         }
-        .setNeutralButton("Set hold function") { _, _ -> pickShort("$c:") }
         .setNegativeButton("Cancel", null)
         .show()
 }
@@ -73,11 +72,10 @@ private fun MainActivity.radioButton(c: Char): android.widget.Button {
         else if (name == null) chooseRadio(c)
         else AlertDialog.Builder(this)
             .setTitle("$c: $name")
-            .setItems(arrayOf("Set hold function", "Check path from me to $c", "Change radio", "Remove from keypad")) { _, i ->
+            .setItems(arrayOf("Check path from me to $c", "Change radio", "Remove from keypad")) { _, i ->
                 when (i) {
-                    0 -> pickShort("$c:")
-                    1 -> { pathSpots = emptyList(); analyze('A', c) }
-                    2 -> chooseRadio(c)
+                    0 -> { pathSpots = emptyList(); analyze('A', c) }
+                    1 -> chooseRadio(c)
                     else -> removeRadio(c)
                 }
             }
@@ -86,13 +84,8 @@ private fun MainActivity.radioButton(c: Char): android.widget.Button {
     }
     b.text = "$c: " + if (off(c)) "off" else name ?: "Radio"
     b.alpha = if (off(c)) 0.4f else 1f
-    // holding removes the radio, unless you've given this key a hold job
-    b.setOnLongClickListener {
-        if (assigningKey || hasSecondary(c)) keyHeld(b as Key) else {
-            removeRadio(c)
-            true
-        }
-    }
+    // unlocked only: hold runs the key's job
+    b.setOnLongClickListener { if (unlocked() && (assigningKey || hasSecondary(c))) keyHeld(b as Key) else false }
     return b
 }
 
@@ -189,7 +182,8 @@ internal fun MainActivity.renderPath() {
     more.text = "Radio +"
     pathBox.addView(row(mine, more))
     // removed radios leave no gap: the rest close up in pairs
-    for (pair in slots().filter { !off(it) }.chunked(2)) pathBox.addView(row(*pair.map { radioButton(it) }.toTypedArray()))
+    for (pair in slots().filter { !off(it) }.chunked(2)) pathBox.addView(row(*pair.mapIndexed { i, c -> radioButton(c).also { slideOff(it, c, i == 0) } }.toTypedArray()))
+    pathBox.post { hideMovedKeys() }
     covBox.visibility = if (coverageMovedUp()) android.view.View.GONE else android.view.View.VISIBLE
 }
 
@@ -279,4 +273,27 @@ private fun MainActivity.askName(c: Char) {
         if (c == 'A') store.teamName = n else lp().edit().putString("name$c", n).apply()
         renderPath()
     }, "Cancel")
+}
+
+// Unlocked only: slide a radio key outward (left key left, right key right) to remove it.
+private fun MainActivity.slideOff(b: android.widget.Button, c: Char, left: Boolean) {
+    var x0 = 0f
+    b.setOnTouchListener { v, ev ->
+        if (!unlocked()) return@setOnTouchListener false
+        val dx = ev.rawX - x0
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                x0 = ev.rawX
+                v.parent.requestDisallowInterceptTouchEvent(true)
+                false
+            }
+            MotionEvent.ACTION_UP -> if (if (left) dx < -px(48) else dx > px(48)) {
+                v.cancelLongPress()
+                v.isPressed = false
+                removeRadio(c)
+                true
+            } else false
+            else -> false
+        }
+    }
 }

@@ -60,15 +60,20 @@ private const val HOWTO = """NAMES ON THE MAP
 Tap a radio's spot, then Set name (Set my name on your own). The name shows above it.
 
 CODES
-Hold SET GPS and enter a code. 1234: a thank-you message.
-2468: a table of keys and their press-and-hold functions. Tap a key to set it.
-0000: then hold any key to set it from a short list.
+Hold SET GPS and enter a code.
+1234: a thank-you message.
+0000: hold a key, then pick its hold function from the everyday list.
+9999: the same, from the full list.
+A 0000 or 9999 code also turns on hold and slide for radio keys: hold runs the key's function, slide outward removes the key.
 
 NEARBY AND MESSAGES
 TOOLS, Nearby and messages. Nearby shows your exact position to strangers using the app, as it does theirs to you (gray dots). It's off each time you open the app, unless you tick Remember my choice. Tap a dot or a name to message or block. Messages need signal and both apps open; team messages need Team sharing running. Treat nearby messages as public.
 
 SECONDARY KEYS
-Tap functions in the order you want them to run, then Save. Blue is what a tap does; red, under it, is what holding does. Tap a radio button to set its hold function. SET GPS keeps its own hold. A radio button with no hold job is removed by holding it; with one, remove it from its tap menu. Radio keys can run a path check or coverage for that radio. If PATH ANALYSIS, COVERAGE, RADIUS and RUN COVERAGE MAP are all hold jobs on LOCATIONS & USERS keys, the COVERAGE section hides.
+Tap functions in the order you want, then Save. The function shows in red on the key. A key whose job is on another key's hold leaves the screen until you unassign it.
+
+SAVED SETUPS
+RESET / CLEAR: Save current setup as..., then Reset to a saved setup...
 
 FILES AND BACKUP
 Help, Files & Backup: choose a folder. Settings, markers, code plugs, exports and offline maps are then saved there. After reinstalling, choose the same folder and tap Restore from folder.

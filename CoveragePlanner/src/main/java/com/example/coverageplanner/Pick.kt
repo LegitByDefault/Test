@@ -55,7 +55,7 @@ private fun MainActivity.runPath(sel: List<Spot>) {
             runOnUiThread {
                 map.links = lines
                 map.invalidate()
-                status.text = "Paths checked."
+                status.text = "Radios: " + sel.joinToString(", ") { it.label } + "\nPaths checked."
             }
         } catch (t: Throwable) {
             say("Path check failed: " + t.message)
