@@ -182,7 +182,7 @@ internal fun MainActivity.renderPath() {
     more.text = "Radio +"
     pathBox.addView(row(mine, more))
     // removed radios leave no gap: the rest close up in pairs
-    for (pair in slots().filter { !off(it) }.chunked(2)) pathBox.addView(row(*pair.mapIndexed { i, c -> radioButton(c).also { slideOff(it, c, i == 0) } }.toTypedArray()))
+    for (pair in slots().filter { !off(it) }.chunked(2)) pathBox.addView(row(*pair.map { c -> radioButton(c) }.toTypedArray()))
     pathBox.post { hideMovedKeys() }
     covBox.visibility = if (coverageMovedUp()) android.view.View.GONE else android.view.View.VISIBLE
 }
@@ -273,27 +273,4 @@ private fun MainActivity.askName(c: Char) {
         if (c == 'A') store.teamName = n else lp().edit().putString("name$c", n).apply()
         renderPath()
     }, "Cancel")
-}
-
-// Unlocked only: slide a radio key outward (left key left, right key right) to remove it.
-private fun MainActivity.slideOff(b: android.widget.Button, c: Char, left: Boolean) {
-    var x0 = 0f
-    b.setOnTouchListener { v, ev ->
-        if (!unlocked()) return@setOnTouchListener false
-        val dx = ev.rawX - x0
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                x0 = ev.rawX
-                v.parent.requestDisallowInterceptTouchEvent(true)
-                false
-            }
-            MotionEvent.ACTION_UP -> if (if (left) dx < -px(48) else dx > px(48)) {
-                v.cancelLongPress()
-                v.isPressed = false
-                removeRadio(c)
-                true
-            } else false
-            else -> false
-        }
-    }
 }

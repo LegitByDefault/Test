@@ -33,7 +33,7 @@ MAPS
 
 LINKS AND COVERAGE
 \u2022 Path analysis between two radios with a terrain profile, Fresnel zone, and the blocking ridge marked on the map.
-\u2022 Points A to I, each with its own radio. Radio + adds a pair; hold one to turn it off. PATH ANALYSIS checks any two.\n\u2022 Import your radio's code plug as a renamable channel profile.\n\u2022 Coverage maps from ME (your location), any placed point or ALL of them, one-way or two-way. Free radius, with an Auto size based on the radio's horizon.
+\u2022 Points A to I, each with its own radio. Radio + adds a pair; tap one to remove it. PATH ANALYSIS checks two or more.\n\u2022 Import your radio's code plug as a renamable channel profile.\n\u2022 Coverage maps from ME (your location), any placed point or ALL of them, one-way or two-way. Free radius, with an Auto size based on the radio's horizon.
 \u2022 Your radio's power, antenna height and gain are all adjustable. Presets include handheld, pack whip, manpacks, mobile, base and repeater, and you can add your own.
 \u2022 GMRS, MURS and 2 m amateur frequencies.
 
@@ -46,7 +46,7 @@ PLANNING TOOLS
 
 MARKERS AND DATA
 \u2022 Markers with colors and symbols (danger, water, camp, extraction and more). A marker can be a radio.
-\u2022 Paste coordinates from a text message: decimal, degrees and minutes, DMS, UTM, MGRS, and map links all work. COPY copies the point you last tapped or set.
+\u2022 Paste coordinates from a text message: decimal, degrees and minutes, DMS, UTM, MGRS, and map links all work. To copy a radio's location, tap its spot on the map.
 \u2022 Repeater library with CSV import, and GPX import and export for markers, repeaters and routes.
 
 TEAM POSITIONS
@@ -64,7 +64,7 @@ Hold SET GPS and enter a code.
 1234: a thank-you message.
 0000: hold a key, then pick its hold function from the everyday list.
 9999: the same, from the full list.
-A 0000 or 9999 code also turns on hold and slide for radio keys: hold runs the key's function, slide outward removes the key.
+A 0000 or 9999 code also turns on hold for radio keys, so holding one runs its function.
 
 NEARBY AND MESSAGES
 TOOLS, Nearby and messages. Nearby shows your exact position to strangers using the app, as it does theirs to you (gray dots). It's off each time you open the app, unless you tick Remember my choice. Tap a dot or a name to message or block. Messages need signal and both apps open; team messages need Team sharing running. Treat nearby messages as public.
