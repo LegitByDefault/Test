@@ -13,7 +13,7 @@ object Gpx {
     fun write(marks: List<Mark>, types: Map<Int, MType>, route: List<DoubleArray>, reps: List<Rep>): String {
         val sb = StringBuilder()
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
-        sb.append("<gpx version=\"1.1\" creator=\"Coverage Planner\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
+        sb.append("<gpx version=\"1.1\" creator=\"SignalMap\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
         for (m in marks) {
             sb.append("<wpt lat=\"%.6f\" lon=\"%.6f\"><name>%s</name>".format(m.lat, m.lon, esc(m.name)))
             if (m.note.isNotEmpty()) sb.append("<desc>${esc(m.note)}</desc>")

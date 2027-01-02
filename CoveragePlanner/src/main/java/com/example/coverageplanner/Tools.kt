@@ -551,7 +551,7 @@ internal fun MainActivity.showRepDialog(r: Rep) {
 
 internal fun MainActivity.showMyGmrs() {
     val c = vbox()
-    val form = "App name: Coverage Planner\n" +
+    val form = "App name: SignalMap\n" +
         "Description: Personal Android app that plots GMRS repeater coverage on terrain maps using my own myGMRS account. Read-only access to repeater listings.\n" +
         "Platform: Android (public client, OAuth 2.0 authorization code with PKCE)\n" +
         "Redirect URI: com.example.coverageplanner://mygmrs"

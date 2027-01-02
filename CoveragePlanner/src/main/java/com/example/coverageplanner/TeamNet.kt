@@ -143,7 +143,7 @@ class TeamService : Service() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val n = Notification.Builder(this, "team")
             .setContentTitle("Sharing your position with your team")
-            .setContentText("Tap to open Coverage Planner. Stop it in Tools > Team sharing.")
+            .setContentText("Tap to open SignalMap. Stop it in Tools > Team sharing.")
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setOngoing(true)
             .setContentIntent(open)

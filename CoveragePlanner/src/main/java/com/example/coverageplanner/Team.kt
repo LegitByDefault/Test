@@ -396,7 +396,7 @@ internal fun MainActivity.showTeamShare() {
     c.addView(button("Share code (text message, etc.)") {
         val i = Intent(Intent.ACTION_SEND)
         i.type = "text/plain"
-        i.putExtra(Intent.EXTRA_TEXT, "Coverage Planner team code: ${code.text}")
+        i.putExtra(Intent.EXTRA_TEXT, "SignalMap team code: ${code.text}")
         startActivity(Intent.createChooser(i, "Share team code"))
     })
     val bInt = button("") {}
