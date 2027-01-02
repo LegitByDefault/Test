@@ -1,6 +1,8 @@
 <resources>
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:alertDialogTheme">@style/Popup</item>
+        <item name="android:windowSplashScreenBackground">@color/icon_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     </style>
     <!-- black, slightly see-through popups that blur the lit keys behind them -->
     <style name="Popup" parent="@android:style/Theme.Material.Dialog.Alert">

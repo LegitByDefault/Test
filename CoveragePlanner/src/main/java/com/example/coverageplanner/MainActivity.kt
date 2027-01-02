@@ -407,6 +407,7 @@ class MainActivity : Activity() {
         loadExtras()
         renderPath()
         watchChanges()
+        if (savedInstanceState == null) showSplash()
         refresh()
         root.post { showLastCrash() }
     }
@@ -702,6 +703,19 @@ class MainActivity : Activity() {
         startLocUpdates()
         resumeTeam()
         Chat.sync(this)
+    }
+
+    // The map loads underneath while the logo shows.
+    private fun showSplash() {
+        val logo = android.widget.ImageView(this)
+        logo.setImageResource(R.drawable.splash_logo)
+        logo.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        logo.setBackgroundColor(Color.rgb(22, 27, 35))
+        logo.setPadding(dp(16), dp(16), dp(16), dp(16))
+        logo.isClickable = true
+        logo.elevation = dp(30).toFloat()
+        addContentView(logo, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        logo.postDelayed({ (logo.parent as? ViewGroup)?.removeView(logo) }, 3000)
     }
 
     private fun clearTempMaps() {
