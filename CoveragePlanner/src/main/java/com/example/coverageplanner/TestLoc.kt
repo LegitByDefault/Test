@@ -139,7 +139,7 @@ private fun MainActivity.enterTestLoc() {
 }
 
 private fun MainActivity.thankYou() {
-    val t = dialog("Thank you!", label("Thank you for using Coverage Planner!", 18f), "Close")
+    val t = dialog("Thank you!", label("Thank you for choosing X - Please report bugs!", 18f).also { it.gravity = Gravity.CENTER; it.setPadding(px(16), px(8), px(16), px(8)) }, "Close")
     window.decorView.postDelayed({ if (t.isShowing) t.dismiss() }, 5000)
 }
 

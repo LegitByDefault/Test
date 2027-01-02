@@ -357,6 +357,7 @@ class MainActivity : Activity() {
             compass.visibility = if (store.compassOn) View.VISIBLE else View.GONE
             if (store.compassOn) startCompass() else stopCompass()
         }.also { it.background = CompassDial(resources.displayMetrics.density) }, lp())
+        side.post { (side.parent as? FrameLayout)?.let { addTorch(it) } }
         frame.addView(side, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL).also { it.rightMargin = dp(8) })
         btnBase = Button(this)
         btnBase.isAllCaps = false
@@ -405,6 +406,7 @@ class MainActivity : Activity() {
         setContentView(screen)
         loadExtras()
         renderPath()
+        watchChanges()
         refresh()
         root.post { showLastCrash() }
     }

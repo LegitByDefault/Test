@@ -72,6 +72,12 @@ TOOLS, Nearby and messages. Nearby shows your exact position to strangers using 
 SECONDARY KEYS
 Tap functions in the order you want, then Save. The function shows in red on the key. A key whose job is on another key's hold leaves the screen until you unassign it.
 
+UNDO AND REDO
+Each shows the next three steps; tap one to go that far. It remembers 30 steps until the app closes.
+
+FLASHLIGHT
+Hold the F at the top right of the map. It pulses green and white while on.
+
 SAVED SETUPS
 RESET / CLEAR: Save current setup as..., then Reset to a saved setup...
 

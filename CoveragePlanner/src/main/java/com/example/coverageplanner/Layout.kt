@@ -183,6 +183,11 @@ internal fun MainActivity.renderPath() {
     pathBox.addView(row(mine, more))
     // removed radios leave no gap: the rest close up in pairs
     for (pair in slots().filter { !off(it) }.chunked(2)) pathBox.addView(row(*pair.map { c -> radioButton(c) }.toTypedArray()))
+    val undo = btn { history(false) }
+    undo.text = "UNDO"
+    val redo = btn { history(true) }
+    redo.text = "REDO"
+    pathBox.addView(row(undo, redo))
     pathBox.post { hideMovedKeys() }
     covBox.visibility = if (coverageMovedUp()) android.view.View.GONE else android.view.View.VISIBLE
 }
