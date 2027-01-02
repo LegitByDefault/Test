@@ -67,7 +67,7 @@ internal fun MainActivity.showTools() {
         "Radio rules" to "Read before sharing over the air",
         "Nearby and messages" to "Message your team or people nearby"
     )
-    val heads = mapOf(0 to "ROUTE", 3 to "LINKS", 6 to "TRIP AND FILES", 10 to "TEAM")
+    val heads = mapOf(0 to "ROUTE", 3 to "LINKS", 6 to "TRIP AND FILES", 13 to "TEAM")
     val c = vbox()
     var menu: AlertDialog? = null
     fun run(i: Int) {
@@ -103,7 +103,8 @@ internal fun MainActivity.showTools() {
             else -> showRules()
         }
     }
-    for ((i, item) in items.withIndex()) {
+    for (i in (0..9) + 13 + (10..12)) {
+        val item = items[i]
         heads[i]?.let { h ->
             c.addView(label(h, 13f).also {
                 it.setTextColor(android.graphics.Color.rgb(255, 152, 0))

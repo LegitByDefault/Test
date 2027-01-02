@@ -113,7 +113,6 @@ internal fun MainActivity.showSettings() {
     c.addView(fFade)
     c.addView(button("My radios (add custom, e.g. your manpack)") { showRadios() })
     c.addView(button("Marker types and colors") { showTypes() })
-    c.addView(button("Offline maps and saved data") { showOffline() })
     c.addView(button("Restore default settings") {
         store.resetSettings()
         fSens.setText(store.sens.toString())

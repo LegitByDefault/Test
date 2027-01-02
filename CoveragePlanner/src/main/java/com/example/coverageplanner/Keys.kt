@@ -53,6 +53,17 @@ private val FNS = listOf(
     Fn("bug", "Bug report") { reportBug() }
 )
 
+// Headings for the long list, in the order they appear.
+private val GROUPS = listOf(
+    "THIS RADIO" to listOf("thispath", "thiscov"),
+    "PATH AND COVERAGE" to listOf("path", "run", "covfrom", "radius", "channel", "whatif", "clearcov"),
+    "MAP AND MARKERS" to listOf("marks", "reps", "addrep", "offline"),
+    "RADIOS" to listOf("myradios", "codeplugs", "clearradio"),
+    "TEAM" to listOf("nearby", "team", "beacon"),
+    "SETUP AND HELP" to listOf("tools", "settings", "files", "reset", "help", "glossary", "bug")
+)
+private fun groupOf(f: Fn) = GROUPS.indexOfFirst { f.id in it.second }.let { if (it < 0) GROUPS.size else it }
+
 private val KEYS = listOf(
     "SET MK", "SET RTE", "SET RADIO", "ENTER GPS", "A:", "B:", "C:", "D:", "E:", "F:", "G:", "H:", "I:", "Radio +", "PATH ANALYSIS", "COVERAGE:", "RADIUS:", "RUN COVERAGE",
     "MORE", "CHANNEL:", "TOOLS", "MARKERS", "REPEATERS", "OFFLINE MAPS", "SETTINGS", "HELP", "RESET"
@@ -138,7 +149,9 @@ private fun redraw(v: View) {
 // Tap functions in the order they should run. Tap again to take one off.
 private fun MainActivity.pickFns(key: String, options: List<Fn>, asKeys: Boolean, done: () -> Unit = {}) {
     val order = assigned(key).toMutableList()
-    val shown = (options + order).distinct()
+    val grouped = asKeys && assignAll
+    val shown = (options + order).distinct().let { l -> if (grouped) l.sortedBy { groupOf(it) } else l }
+    var heading = -1
     val box = vbox()
     val labels = ArrayList<Button>()
     fun paint() {
@@ -148,6 +161,13 @@ private fun MainActivity.pickFns(key: String, options: List<Fn>, asKeys: Boolean
         }
     }
     for (f in shown) {
+        if (grouped && groupOf(f) != heading) {
+            heading = groupOf(f)
+            box.addView(label(GROUPS.getOrNull(heading)?.first ?: "OTHER", 13f).also {
+                it.setTextColor(Color.rgb(255, 152, 0))
+                it.setPadding(px(16), px(12), px(16), px(2))
+            })
+        }
         val click = {
             if (!order.remove(f)) order.add(f)
             paint()
